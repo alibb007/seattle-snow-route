@@ -12,11 +12,12 @@ import * as show_ from './play.js';
 import { make, style, LOOK, STEPS } from './map.js';
 import * as roads from './route.js';
 import { empty, sum } from './car.js';
+import * as drives from './cams.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
 const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
-const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: false, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
+const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: true, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
 const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Live Cameras', 'cam']];
 let story = false, before = null;
 let map, storms = [], which = null, shown = null, playing = 0, from = null;
@@ -122,17 +123,27 @@ async function load(id) {
 function show(html, focus) {
   story = false;
   const el = $('#card'); el.innerHTML = html; el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-card');
-  el.querySelectorAll('.cam img').forEach(i => i.onerror = () => nextCam(i)); if ($('#along')) along();
+  el.querySelectorAll('.cam img').forEach(watchCam); if ($('#along')) along();
+  const dv = el.querySelector('.drive'); if (dv) drive(dv);
   if (focus) el.querySelector('h2').focus({ preventScroll: true });
 }
+// The cameras along the way. The same way keeps its running pictures when only the card's numbers change
+let driving = null;
+function drive(el) {
+  const W = S.way, R = W.plan[W.pick]; if (driving?.R === R && driving.live === !!S.data?.live) { el.replaceWith(driving.el); return; }
+  driving = { R, el, live: !!S.data?.live };
+  drives.mount(el, R.cams, R.coords, { calm: () => calm.matches, say, move: at => { if (S.way !== W || W.plan[W.pick] !== R) return; W.dot = FC([pt(at, {})]); map.getSource('dot')?.setData(W.dot); },
+    note: `Pictures from ${time.clock(time.now())}${S.data?.live ? '' : ' today, not from the storm'}. Each camera points its own way.` });
+}
 // A camera that does not answer: a saved copy if this page carries one, else the next camera, else a link to the picture
+const watchCam = i => { i.onerror = () => nextCam(i); i.onload = () => drives.isSign(i) && nextCam(i); };
 async function nextCam(img) {
   const f = img.closest('.cam'); if (!f) return;
   if (window.savedCamera && !img.src.startsWith('blob:')) { const s = await window.savedCamera(f.dataset.url).catch(() => null); if (s) { img.src = s.url; const t = f.querySelector('span'); t.textContent = t.textContent.replace(/Camera at [^.]*\./, `Saved picture, ${time.stamp(s.t)}.`); return; } }
   const [n, ...rest] = f.dataset.rest.split(',').filter(Boolean);
   if (!n) { const a = Object.assign(document.createElement('p'), { className: 'noimg' }); a.innerHTML = `The camera did not answer. <a href="${esc(f.dataset.url)}" target="_blank" rel="noopener">Try its own page</a>`; return img.replaceWith(a); }
   const [i, d] = n.split(':'); f.outerHTML = card.camera(S.camRows[i], card.miles(+d), !S.data?.live, rest);
-  $$('#card .cam img').forEach(x => x.onerror = () => nextCam(x));
+  $$('#card .cam img').forEach(watchCam);
 }
 const mode = () => shown?.way ? 'way' : shown?.p ? 'block' : '';
 function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.way) return hide(); setEnd('from', null); setEnd('to', null); hello(); }
@@ -285,7 +296,7 @@ document.addEventListener('click', e => {
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
   if ('play' in b.dataset) { closePanel(); if (S.way) closeCard(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
-  if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); if (b.dataset.layer === 'cams' && S.layers.cams && map.getZoom() < 11) say('Zoom in to see the cameras.'); }
+  if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); }
   if ('tilt' in b.dataset) { if (!map) return; S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
   if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
@@ -304,6 +315,7 @@ try {
   storms = st; S.camRows = cams; S.cams = FC(cams.map((c, n) => pt([c[1], c[2]], { n })));
   const big = ['Seattle', 'Bellevue', 'Redmond', 'Kirkland', 'Renton', 'Kent', 'Federal Way', 'Issaquah', 'Sammamish', 'Shoreline', 'Auburn', 'Woodinville', 'North Bend', 'Enumclaw'];
   S.towns = FC(places.filter(p => p[3]).map(p => pt([p[1], p[2]], { n: p[0], k: p[3], r: big.includes(p[0]) ? big.indexOf(p[0]) : 50 })));
+  S.lakes = FC((await once('data/lakes.json').catch(() => [])).map((l, i) => pt([l[1], l[2]], { n: l[0], z: i < 4 ? 8 : i < 10 ? 9.4 : i < 20 ? 11 : 12.5 })));
   S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[2] })));
   try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
   which = storms[0].id; chrome();

@@ -25,7 +25,8 @@ It is a folder of plain files (`site/`, 37 MB). It needs no server, account or k
 | News | Local headlines and a count of public Mastodon posts |
 | Routes | 182,125 pieces of road, searched in your browser. Where you go is not sent anywhere |
 | Past crashes | 3,950 on snow or ice, 2018 to 2023, from the state's reports for the whole county: 446 on Seattle streets, 1,418 on other streets, 2,086 on highways |
-| Live Cameras | 740 pictures from Seattle, WSDOT, Redmond, King County and Kirkland |
+| Live Cameras | 664 cameras from Seattle, WSDOT, Redmond, King County and Kirkland. On 22 December we took out 76 more that showed an "unavailable" sign or a picture over a day old. A route plays the ones along it, in order |
+| Freeways and ramps | Drawn from King County's road network so the map matches the real roads. They have no steepness, because the ground height under a bridge is not the height of the road |
 
 ## Do crashes happen on the hills?
 
@@ -134,9 +135,9 @@ Python 3.12 with numpy, scipy, shapely, pyproj, rasterio and pillow. Node 18 or 
 2. Save the two USGS height files as `dem/w122.tif` and `dem/w123.tif`, about 890 MB together: [n48w122](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n48w122/USGS_13_n48w122.tif), [n48w123](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n48w123/USGS_13_n48w123.tif).
 3. `python tools/build_blocks.py work dem site/data`
 4. `python tools/build_base.py work dem site/data`
-5. `node tools/build_tiles.mjs work site/data mods`
+5. `python tools/build_freeways.py work site/data`, then `node tools/build_tiles.mjs work site/data mods`
 6. `python tools/build_storm.py work dem site/data`
-7. `python tools/build_cameras.py lists site/data` (the file says which lists it needs), then `python tools/check_cameras.py site/data` to take out the ones that give no picture
+7. `python tools/build_cameras.py lists site/data` (the file says which lists it needs), then `python tools/check_cameras.py site/data` to take out the ones that are not live
 8. `python tools/fetch_routes.py work` downloads the road network and both sets of crash records
 9. `python tools/build_roads.py work dem site/data`
 10. `python tools/build_crashes.py work site/data`, then `python tools/build_findings.py work site/data`

@@ -9,6 +9,7 @@ const P = {
   hill: 'M2 19h20L15 7l-4 6l-3-3z', up: 'M12 20V5M6 11l6-6l6 6', shut: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M7 12h10', back: 'M15 5l-7 7l7 7', out: 'M9 5H5v14h14v-4M13 4h7v7M20 4l-9 9',
   swap: 'M8 4v15M4 15l4 4l4-4M16 20V5M12 9l4-4l4 4', car: 'M3 16v-4l3-1l3-5h7l4 5l2 1v4zM7 16.500a2 2 0 1 0 .1 0M17 16.500a2 2 0 1 0 .1 0',
   left: 'M4 10a8.500 8.500 0 1 1 1 7M4 4v6h6', right: 'M20 10a8.500 8.500 0 1 0-1 7M20 4v6h-6', north: 'M12 3l5 17l-5-4l-5 4z', crash: 'M12 3l2.200 5.200L20 6l-2.500 5.200L22 14l-5.500.5L16 20l-4-3.500L8 20l-.5-5.500L2 14l4.500-2.800L4 6l5.800 2.200z', clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3.500 2',
+  check: 'M12 3a9 9 0 1 0 .1 0M8 12.500l3 3l5.500-6.500',
   key: 'M8 11a4 4 0 1 0 .1 0M11 12l9-9M17 6l3 3',
 };
 export const icon = (n, s = 22) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -18,5 +19,13 @@ export function pin(n, fill, ink = '#fff', size = 26) {
   const g = c.getContext('2d'); g.scale(k, k);
   g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 1, 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = ink; g.stroke();
   const s = size * .58 / 24; g.translate(size / 2 - 12 * s, size / 2 - 12 * s); g.scale(s, s); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(P[n]));
+  return g.getImageData(0, 0, c.width, c.height);
+}
+// A road number on a small sign
+export function sign(n, fill, ink) {
+  const k = 2, c = document.createElement('canvas'), g = c.getContext('2d'), font = '700 14px Overpass, sans-serif'; g.font = font;
+  const w = Math.ceil(g.measureText(n).width) + 14, h = 22; c.width = w * k; c.height = h * k; g.scale(k, k);
+  g.beginPath(); g.roundRect(1, 1, w - 2, h - 2, 6); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = ink; g.stroke();
+  g.font = font; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h / 2 + 1.5);
   return g.getImageData(0, 0, c.width, c.height);
 }

@@ -1,3 +1,4 @@
+import * as cams from './cams.js';
 import { icon } from './icons.js';
 import { esc } from './net.js';
 import { stamp, clock, now, day, hour } from './time.js';
@@ -112,8 +113,9 @@ export function route(W, S) {
     <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why}${D?.old && R.deep == null ? ' Snow from the last storm may still be there.' : ''}${tip ? ` <b>${tip}</b>` : ''}</p>${L.car ? `<button class="forcar" data-panel="car">${icon('car', 20)}<span>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s> ${LEVELS[L.n]} for your car. ` : ''}${L.car}</span></button>` : ''}</section>
     <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
     <ul class="trio">${tile('hill', R.steep + '%', 'steepest')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}${!S.crash ? tile('crash', '?', 'no crash records', 'dim') : tile('crash', R.crashes, 'past ice crashes')}</ul>
+    ${cams.html(R.cams ||= cams.onWay(R.coords, S.camRows))}
     ${profile(R, S)}
     ${rideCard(S)}
-    <details><summary>Everything on this way</summary><ul class="facts">${li.join('')}</ul>${camsAt(S, w.c[Math.floor(w.c.length / 2)])}
+    <details><summary>Everything on this way</summary><ul class="facts">${li.join('')}</ul>${R.cams.length < 2 ? camsAt(S, w.c[Math.floor(w.c.length / 2)]) : ''}
     <p class="fine">Snow is what fell ${D?.live ? 'in the last 24 hours' : 'on ' + esc(D?.name || '')}. The road may look different now. The slip level goes up with the steepest part and the snow there: High from 15%, or from 10% with 2 in of snow. We chose the bands. ${S.data?.live ? 'When it is wet and may freeze, a road counts as if it had 2 in of snow. ' : ''}Your car can move it one step. Minutes are without snow or traffic.</p></details>`;
 }
