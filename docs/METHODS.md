@@ -56,7 +56,7 @@ We chose the bands. The crash table above steps up at the same 10% and 15%. The 
 | Winter tires | No change. Three tests gave 0, 25 and 35% less room to stop than all-season |
 | All-wheel drive | No change. It helps a car start and did not help it stop |
 
-In "Now", the page also asks the Weather Service how cold it gets at the steepest part in the next 12 hours. If it is wet and may reach 32°F, a road counts as if it had 2 in of snow. Where the snow or the steepness is not known, the card says so.
+The page shows now. For three days after a storm it keeps the snow that fell on the map, with its dates. It also asks the Weather Service how cold it gets at the steepest part in the next 12 hours. If it is wet and may reach 32°F, a road counts as if it had 2 in of snow. Where the snow or the steepness is not known, the card says so.
 
 ## The storm record
 

@@ -9,7 +9,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | State crash reports, 2018 to 2023 | Past crashes in the whole county: date, hour, road surface, weather, place, first thing hit, kind of vehicle, how many hurt | "makes no warranty as to the accuracy of these data". Read from a public copy kept by an engineering firm, David Evans and Associates, because the state's own portal leaves out the road surface | [table](https://services.arcgis.com/gfpXnknjcY6QHKhU/arcgis/rest/services/COVI0012_Crashes_2019to2023/FeatureServer) |
 | Seattle service requests | Snow and ice, branches | "Public Domain" | [5ngg-rpne](https://data.seattle.gov/d/5ngg-rpne) |
 | Seattle Fire 911 | Wires down, crash calls | "Public Domain" | [kzjm-xkqj](https://data.seattle.gov/d/kzjm-xkqj) |
-| King County GIS | Streets, the road network for routes, routes, plows, closures, cameras, shapes | "Any sale of this map or information on this map is prohibited except by written permission of King County." | [terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) |
+| King County GIS | Streets, the road network for routes, routes, plows, closures, cameras, shapes | "you are hereby permitted by King County to copy, distribute, and otherwise use the information with one exception: no one is permitted to sell this information except in accordance with a written agreement" | [terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) |
 | King County Metro | Number of snow notices | The page must show: "Transit scheduling, geographic, and real-time data provided by permission of King County" | [terms](https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps) |
 | City of Redmond | Routes, plows, cameras | No terms found | [service](https://gis.redmond.gov/arcgis/rest/services/SnowPlow/SnowRoutes/MapServer) |
 | City of Kirkland | Routes, cameras | None found on the routes. Its street status feed says "all rights reserved", so it is switched off | [service](https://services2.arcgis.com/loGMwowmR0OPlOQb/arcgis/rest/services/AVL_Street_Status/FeatureServer) |
@@ -30,7 +30,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Mastodon | A count of public posts | Public timeline, read without an account | [timelines](https://docs.joinmastodon.org/methods/timelines/) |
 | MapLibre GL, hls.js, Overpass | Map drawing, live video, lettering | BSD 3-Clause; Apache 2.0; SIL Open Font License 1.1 (the files are in `site/`) | [MapLibre](https://github.com/maplibre/maplibre-gl-js) |
 
-## Ask before going public
+## Still worth asking
 
 - **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (`"off": ["kir"]` in `site/config.json`).
 - **Bellevue and King County:** fine for a free page with no sales. No adverts and no paid version without their written yes.

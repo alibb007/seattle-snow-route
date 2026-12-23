@@ -36,7 +36,6 @@ function paintSnow() { const D = S.data; if (!D?.pic || !D.snow?.grid) return fa
 function letItSnow() { if (paintSnow()) { const s = map.getSource('snow'); if (s?.play) { s.play(); s.pause(); } } }
 function chrome() {
   $('#theme').innerHTML = icon(S.theme === 'dark' ? 'sun' : 'moon'); $('#theme').setAttribute('aria-label', S.theme === 'dark' ? 'Use light colours' : 'Use dark colours');
-  $('.when').innerHTML = [...storms.map(s => [s.id, s.name]), ['now', 'Now']].map(([id, n]) => `<button data-when="${id}" aria-pressed="${id === which}">${n}</button>`).join('');
   const snow = !!S.data?.pic;
   $('#layers').innerHTML = LAYERS.map(([k, n, i]) => `<button data-layer="${k}" aria-pressed="${S.layers[k] && (k !== 'snow' || snow)}" ${k === 'snow' && !snow ? 'disabled' : ''}>${icon(i)}<span>${n}</span></button>`).join('');
   $('[data-tilt]').setAttribute('aria-pressed', S.tilt); legend();
@@ -44,7 +43,7 @@ function chrome() {
 function legend() {
   const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
-    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>Snow estimate, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
+    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>${S.data.carry ? 'Snow that fell ' + S.data.carry : 'Snow estimate'}, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
     + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
 }
 // ---- time in the storm
@@ -62,7 +61,7 @@ function timebar() {
       <li>${icon('chat')}<span>${wide} report${wide === 1 ? '' : 's'} across the county</span></li>
       ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}</ul>
       ${bad.length ? `<p>${bad.length} of ${Object.keys(D.status).length} feeds did not answer. <button data-panel="status">Which ones</button></p>` : ''}`;
-    $('#again').onclick = () => load('now');
+    $('#again').onclick = () => load('now', true);
     return;
   }
   const H = 3600, n = Math.ceil((D.to - D.from) / H), b = D.snow.grid ? panels.falling(D.snow, D.from, D.to) : Array(n).fill(0);   // snow coming down, hour by hour
@@ -116,23 +115,36 @@ function stop() { if (!playing) return; clearInterval(playing); playing = 0; sho
 // Everything goes back to where it was before the storm was played
 function quit(route) {
   if (!document.body.classList.contains('playing')) return; stop(); show_.hide(); if (S.data && !S.data.live) { at(S.data.to); if ($('#tr')) $('#tr').value = S.t; }
-  map.setMaxBounds(EDGE); if (seat) map.easeTo({ ...seat, duration: calm.matches ? 0 : 700 }); seat = null; again(); if (route) { cur = 'from'; box.from.focus(); }
+  map.setMaxBounds(EDGE); if (seat) map.easeTo({ ...seat, duration: calm.matches ? 0 : 700 }); seat = null; again(); if (which !== 'now') load('now'); if (route) { cur = 'from'; box.from.focus(); }
 }
 
-async function load(id) {
-  quit(); which = id; const mine = id;
+// The page is always about now. A storm is only loaded to be played, and closing it comes back here
+function take(D) {
+  S.data = D; S.t = D.to; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
+  S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}), ...(r.sea ? { sea: 1 } : {}) })));
+  chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
+}
+// Snow of a storm that ended less than three days ago may still lie there: it stays on the map, with its dates, unless new snow has been measured
+function carry(D) {
+  const p = S.past; if (!p?.snow || D.to - p.to > 3 * 86400) return D;
+  const r = (D.snow?.reports || []).map(x => x.in).sort((a, b) => a - b); if (r[r.length >> 1] >= 1) return D;
+  return Object.assign(D, { snow: p.snow, pic: p.pic, carry: p.name.replace(/ \d{4}$/, '') });
+}
+const reading = '<div class="nowrow"><b>Reading the live feeds</b></div><progress max="1"></progress>';
+async function load(id, fresh) {
+  quit(); which = id;
   document.body.classList.add('busy');
   try {
-    let D;
-    if (id === 'now') { $('#time').className = 'now'; $('#time').innerHTML = '<div class="nowrow"><b>Reading the live feeds</b></div><progress max="1"></progress>'; chrome(); D = await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === mine) { p.max = m; p.value = n; } }); }
-    else D = await feeds.storm(storms.find(s => s.id === id));
-    if (which !== mine) return;
-    D.old = D.live && D.to - Math.max(...storms.map(s => s.to)) < 3 * 86400;   // a storm ended less than three days ago
-    S.data = D; S.t = D.to; if (!D.live) S.past = D; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
-     S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}), ...(r.sea ? { sea: 1 } : {}) })));
-    chrome(); draw(); timebar(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
-  } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The storm records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id); }
-  finally { if (which === mine) document.body.classList.remove('busy'); }
+    S.past ||= await feeds.storm(storms[0]); if (which !== id) return;
+    if (id !== 'now') { take(S.past); timebar(); return; }
+    if (S.live && !fresh && time.now() - S.live.to < 600) { take(S.live); timebar(); return; }
+    $('#time').className = 'now'; $('#time').innerHTML = reading;
+    if (!S.data) take(carry({ id, live: true, from: time.now() - 86400, to: time.now(), name: 'Now', snow: null, pic: null, seen: FC([]), people: [], closures: FC([]), alerts: [], status: {} }));   // the snow first, the feeds when they answer
+    const D = carry(await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === id) { p.max = m; p.value = n; } }));
+    if (which !== id) return;
+    S.live = D; take(D); timebar();
+  } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id, true); }
+  finally { if (which === id) document.body.classList.remove('busy'); }
 }
 // ---- the card
 function show(html, focus) {
@@ -317,7 +329,6 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.tools')) menu(false); return; }
   if (b.dataset.panel) { const open = $('#panel').dataset.kind === b.dataset.panel && !$('#panel').hidden; if (open) return closePanel(); from = b; openPanel(b.dataset.panel); $('#panel h2').focus({ preventScroll: true }); }
   if ('quit' in b.dataset) return quit(b.dataset.quit === 'route');
-  if (b.dataset.when && b.dataset.when !== which) load(b.dataset.when);
   if (b.dataset.car) return setCar(b.dataset.car);
   if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
   if (b.dataset.wipe) { cur = b.dataset.wipe; setEnd(cur, null); box[cur].focus(); }
@@ -337,7 +348,7 @@ $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
 function retheme() { if (playing) stop(); S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
 $('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
 darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-$('#credit').innerHTML = `Seattle, King County, USGS, <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a> <a href="methods.html">No promise that it is right</a>`;
+$('#credit').innerHTML = `Made by <a href="https://github.com/alibb007" rel="author">Ali B.B</a>. Data: Seattle, King County, USGS and <a href="methods.html#sources">others</a>. Map: <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. <a href="methods.html#legal">Free to use, terms</a>`;
 
 // ---- start
 try {
@@ -348,7 +359,7 @@ try {
   S.lakes = FC((await once('data/lakes.json').catch(() => [])).map((l, i) => pt([l[1], l[2]], { n: l[0], z: i < 4 ? 8 : i < 10 ? 9.4 : i < 20 ? 11 : 12.5 })));
   S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[2] })));
   try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
-  which = storms[0].id; chrome();
+  which = 'now'; chrome();
   for (const l of ['wheel', 'drag']) $('#show').addEventListener(l, e => e.stopPropagation());
   map = await make(S); if (location.hostname === "localhost") window.__map = map;
   $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut();
@@ -370,5 +381,5 @@ try {
   new ResizeObserver(() => root.style.setProperty('--deck', $('.deck').offsetHeight + 'px')).observe($('.deck'));
   hello();   // before the feeds: a slow one must not hold up the first card
   [S.rec, S.latest] = await Promise.all([feeds.record(), feeds.latest()]);
-  await load(storms[0].id);
+  await load('now');
 } catch (e) { console.error(e); $('#time').innerHTML = '<div class="nowrow"><b>The map did not load. Reload the page to try again.</b></div>'; }

@@ -36,7 +36,7 @@ export function carTop(fill, ink) {
   const box = (x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill(); };
   for (const [x, y] of [[4, 11], [26, 11], [4, 32], [26, 32]]) box(x, y, 4, 9, 2, '#0b1a29');
   g.beginPath(); g.roundRect(6, 4, 22, 44, [10, 10, 7, 7]); g.fillStyle = fill; g.fill(); g.lineWidth = 2.5; g.strokeStyle = ink; g.stroke();
-  g.fillStyle = '#e9f4fb'; g.beginPath(); g.moveTo(9.5, 20); g.quadraticCurveTo(17, 14, 24.5, 20); g.lineTo(22.5, 25); g.lineTo(11.5, 25); g.closePath(); g.fill();
-  box(11.5, 37, 11, 4, 1.5, '#e9f4fb'); box(9, 5.5, 4.5, 3, 1.5, '#fff3d6'); box(20.5, 5.5, 4.5, 3, 1.5, '#fff3d6');
+  g.fillStyle = '#123a5c'; g.beginPath(); g.moveTo(9.5, 20); g.quadraticCurveTo(17, 14, 24.5, 20); g.lineTo(22.5, 25); g.lineTo(11.5, 25); g.closePath(); g.fill();
+  box(11.5, 37, 11, 4, 1.5, '#123a5c'); box(9, 5.5, 4.5, 3, 1.5, '#ffb45c'); box(20.5, 5.5, 4.5, 3, 1.5, '#ffb45c');
   return g.getImageData(0, 0, c.width, c.height);
 }

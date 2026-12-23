@@ -72,3 +72,15 @@ Set `PYTHON=` to a Python that has numpy. The tests check the snow numbers again
 ## Limits
 
 The snow number is an estimate of what fell, and the road may look different now. Steepness is measured over a whole block, so a short steep bit can be missed. Some towns publish no plow route map. This is made from public records with no promise that it is right.
+
+## Licence
+
+Free to use, change and share, as long as you name **Ali B.B** and link to [the site](https://alibb007.github.io/seattle-snow-route/).
+
+| What | Licence |
+|---|---|
+| Code | [Apache 2.0](LICENSE), with the [NOTICE](NOTICE) kept |
+| Words, drawings, charts | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Map data, cameras, news | The owners' own terms, listed in [SOURCES](SOURCES.md). Bellevue, Kent and King County do not allow theirs to be sold |
+
+This is not an official site of any city, county or state agency. It comes with no warranty.

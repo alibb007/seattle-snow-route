@@ -24,6 +24,7 @@
     <h1>Seattle Snow Route</h1>
     <button class="ib" id="theme" aria-label="Light or dark"></button>
   </header>
+  <nav class="pages" aria-label="Pages"><button data-panel="insights"><span data-i="chart"></span>Insights</button><a href="methods.html"><span data-i="info"></span>Methods</a></nav>
   <form id="find" role="search" autocomplete="off">
     <div class="end"><label for="q">From</label><input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" placeholder="Street or place" enterkeyhint="search" spellcheck="false"><button type="button" class="ib" data-wipe="from" aria-label="Empty From" hidden></button></div>
     <button type="button" class="side" id="swap" aria-label="Swap From and To"></button>
@@ -32,7 +33,6 @@
     <button type="submit" hidden></button>
   </form>
   <ul id="hits" role="listbox" aria-label="Matches" hidden></ul>
-  <div class="when" role="group" aria-label="Which snow"></div>
 </section>
 
 <article id="card" aria-live="polite" hidden></article>
@@ -41,7 +41,6 @@
   <button id="layers-b" aria-expanded="false" aria-controls="layers"><span class="ico" data-i="layers"></span>Layers</button>
   <button data-tilt aria-pressed="false" aria-label="3D view"><span class="ico" data-i="hill"></span>3D</button>
   <button data-panel="storm"><span class="ico" data-i="clock"></span>Storm</button>
-  <button data-panel="insights"><span class="ico" data-i="chart"></span>Insights</button>
   <div id="layers" role="group" aria-label="Layers"></div>
 </nav>
 <div class="zoom" role="group" aria-label="Move the map">
