@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { build, watch, files } from './findings.js';
 import { esc } from './net.js';
 import { stamp, clock, day } from './time.js';
 import { PEOPLE, KINDS } from './people.js';
@@ -21,8 +22,8 @@ function strip(r, D) {
   return `<svg class="strip" viewBox="0 0 ${W} 194" role="img" aria-label="Snow falling and plow records for each hour, with the Weather Service advisory above them">${city.filter(w => w.from < to).map(w => `<path d="M${x(w.out).toFixed(1)} 12H${x(w.from).toFixed(1)}" class="lead-in"/><rect x="${x(w.from).toFixed(1)}" y="5" width="${(x(Math.min(w.to, to)) - x(w.from)).toFixed(1)}" height="14" rx="3" class="adv"/><circle cx="${Math.max(5, x(w.out)).toFixed(1)}" cy="12" r="5" class="adv"/>`).join('')}${rows}${days.map(d => `<path d="M${x(d).toFixed(1)} 26V172" class="tick"/><text x="${Math.min(W - 44, x(d) + 3).toFixed(1)}" y="188">${day(d)}</text>`).join('')}</svg>`;
 }
 export function storm(S) {
-  const r = S.rec, D = S.past, city = r?.warnings.find(w => w.where.startsWith('Seattle')), gap = city && D?.first ? Math.floor((D.first - city.out) / 3600) : null;
-  return head('The storm, hour by hour') + (r && D ? `${gap ? `<div class="big"><strong>${gap} hours</strong><span>from the Weather Service's advisory for the lowlands to the first snow at Sea-Tac</span></div>` : ''}
+  const r = S.rec, D = S.past, city = r?.warnings.find(w => w.where.startsWith('Seattle')), gap = city && D?.first ? Math.round((city.out - D.first) / 60) : 0;
+  return head('The storm, hour by hour') + (r && D ? `${gap > 0 ? `<div class="big"><strong>${Math.floor(gap / 60)} h ${gap % 60} min</strong><span>from the first snow at Sea-Tac to the Weather Service's advisory for Seattle</span></div>` : ''}
   <button class="go" data-play>${icon('play')}Play it on the map</button>${strip(r, D)}
   <ul class="key"><li><i class="k-adv"></i>Advisory out, then in force</li></ul>
   <ol class="story">${steps(r, D).map(([t, i, a, b]) => `<li>${icon(i)}<div><span>${stamp(t)}</span><b>${a}</b><small>${b}</small></div></li>`).join('')}</ol>
@@ -35,11 +36,14 @@ function news(S) {
 }
 export function people(S) {
   const D = S.data, upto = (D?.people || []).filter(r => r.t <= S.t), n = k => upto.filter(r => r.kind === k).length, last = [...upto].reverse().filter(r => r.kind !== 'depth' && counted(S, r)).slice(0, 8);
-  const src = p => { const st = D?.status?.[p.id], c = p.off ? null : p.id === 'city' ? n('snow') + n('branch') : n(p.id); return `<li class="${p.off ? 'off' : ''}">${icon(p.icon)}<b>${p.name}</b><span>${p.off ? 'Not connected. ' + p.off : p.id === 'road' && !D?.live && !c ? 'Kept since 22 Dec' : st && st.n === null ? 'Did not answer' : c.toLocaleString('en-US')}</span></li>`; }, some = f => `<ul class="src">${PEOPLE.filter(f).map(src).join('')}</ul>`;
-  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}. The same sources for every town.</p>${some(p => !p.sea && !p.off)}
-  <h3>Seattle only</h3><p class="sub">We found no other city that publishes these. They have their own layer and never count toward a route unless you switch it on.</p>${some(p => p.sea)}<button class="go" data-layer="sea">${icon('chat')}${S.layers.sea ? 'Hide them' : 'Show them on the map'}</button>
-  <h3>Not connected</h3>${some(p => p.off)}${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
+  const src = p => { const st = D?.status?.[p.id], c = p.id === 'city' ? n('snow') + n('branch') : n(p.id); return `<li class="">${icon(p.icon)}<b>${p.name}</b><span>${p.id === 'road' && !D?.live && !c ? 'Kept since 22 Dec' : st && st.n === null ? 'Did not answer' : c.toLocaleString('en-US')}</span></li>`; }, some = f => `<ul class="src">${PEOPLE.filter(f).map(src).join('')}</ul>`;
+  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}. The same sources for every town.</p>${some(p => !p.sea)}
+  <h3>Seattle only</h3><p class="sub">We found no other city that publishes these. They have their own layer and never count toward a route unless you switch it on.</p>${some(p => p.sea)}<button class="go" data-layer="sea">${icon('chat')}${S.layers.sea ? 'Hide them' : 'Show them on the map'}</button>${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
 }
+// ---- insights: the same tiles as the page
+let told = null;
+export function insights() { return head('Insights') + `<div class="ins"><div class="grid">${told ? build(told[0], told[1], 580) : '<p>Reading the numbers</p>'}</div></div><p class="sub"><a href="methods.html">How we worked it out</a></p>`; }
+export async function fill(el) { if (!told) { const t = await files(); if (!t[0]) { el.querySelector('.grid').innerHTML = '<p>The numbers did not load. Close this and try again.</p>'; return; } told = t; if (el.dataset.kind !== 'insights') return; el.querySelector('.grid').innerHTML = build(told[0], told[1], 580); } watch(el, el); }
 // ---- your car
 const pickRow = (k, title, list, on) => `<h3 id="c-${k}">${title}</h3><div class="picks n${list.length}" role="group" aria-labelledby="c-${k}">${list.map(([id, n]) => `<button data-car="${k}:${id}" aria-pressed="${on === id}">${pic[k](id)}<span>${n}</span></button>`).join('')}</div>`;
 export function car(S) {

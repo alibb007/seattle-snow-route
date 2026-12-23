@@ -3,35 +3,41 @@ import { rateAt, snowAt, inCounty } from './snow.js';
 import { icon, pin } from './icons.js';
 import { KINDS } from './people.js';
 import { long } from './time.js';
+import { once } from './net.js';
 const $ = s => document.querySelector(s);
 const pic = {}, art = k => pic[k] ||= (() => { const c = document.createElement('canvas'), p = pin(KINDS[k].icon, KINDS[k].color, '#fff', 40); c.width = p.width; c.height = p.height; c.getContext('2d').putImageData(p, 0, 0); return c; })();
 // How each report arrives: a branch falls over, a closed road drops with a thud, a crash slides in turning, a measuring stick grows out of the ground
 const back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 const MOVE = { shut: x => ({ y: -90 * (1 - Math.min(1, x * 2.2)) ** 2, s: x > .45 && x < .6 ? 1.18 : 1 }), branch: x => ({ r: (1 - back(Math.min(1, x * 1.4))) * -1.5 }), mvi: x => ({ x: -70 * (1 - x) ** 3, r: (1 - x) ** 2 * 11 }), wires: x => ({ x: x < .7 ? Math.sin(x * 70) * 5 : 0, s: 1 + (1 - x) * .5 }), depth: x => ({ s: back(Math.min(1, x * 1.6)) }), snow: x => ({ y: -60 * (1 - x), r: (1 - x) * 5 }), road: x => ({ s: back(x) }) };
 
-export const man = (inches, w = 74) => {   // a snowman as tall as the snow is deep
-  const h = inches < .2 ? 0 : 12 + inches * 3.5, a = h * .3, b = h * .22, c = h * .16, y = 104, x = w / 2;
+export const man = (inches, w = 74) => {   // a snowman that grows with the snow
+  const h = inches < .2 ? 0 : 20 + 50 * Math.sqrt(Math.min(inches, 20) / 20), a = h * .3, b = h * .22, c = h * .16, y = 104, x = w / 2;
   if (!h) return `<svg viewBox="0 0 ${w} 108" aria-hidden="true"><ellipse cx="${x}" cy="104" rx="10" ry="2.500" class="sm-puddle"/></svg>`;
-  return `<svg viewBox="0 0 ${w} 108" aria-hidden="true"><g class="sm"><circle cx="${x}" cy="${y - a}" r="${a}"/><circle cx="${x}" cy="${y - a * 1.8 - b}" r="${b}"/><circle cx="${x}" cy="${y - a * 1.8 - b * 1.8 - c}" r="${c}"/></g><path d="M${x + c * .2} ${y - a * 1.8 - b * 1.8 - c}l${c * 1.3} ${c * .3}l${-c * 1.3} ${c * .3}z" class="sm-nose"/>${h > 40 ? `<path d="M${x - b} ${y - a * 1.8 - b * 1.2}l${-b * 1.2} ${-b}M${x + b} ${y - a * 1.8 - b * 1.2}l${b * 1.2} ${-b}" class="sm-arm"/><path d="M${x - c * 1.2} ${y - a * 1.8 - b * 1.8 - c * 1.7}h${c * 2.4}M${x - c * .7} ${y - a * 1.8 - b * 1.8 - c * 1.8}v${-c}h${c * 1.4}v${c}z" class="sm-hat"/><circle cx="${x - c * .2}" cy="${y - a * 1.8 - b * 1.8 - c * 1.15}" r="${Math.max(.8, c * .14)}" class="sm-eye"/>` : ''}</svg>`;
+  return `<svg viewBox="0 0 ${w} 108" aria-hidden="true"><g class="sm"><circle cx="${x}" cy="${y - a}" r="${a}"/><circle cx="${x}" cy="${y - a * 1.8 - b}" r="${b}"/><circle cx="${x}" cy="${y - a * 1.8 - b * 1.8 - c}" r="${c}"/></g><path d="M${x + c * .2} ${y - a * 1.8 - b * 1.8 - c}l${c * 1.3} ${c * .3}l${-c * 1.3} ${c * .3}z" class="sm-nose"/>${h > 30 ? `<path d="M${x - b} ${y - a * 1.8 - b * 1.2}l${-b * 1.2} ${-b}M${x + b} ${y - a * 1.8 - b * 1.2}l${b * 1.2} ${-b}" class="sm-arm"/><path d="M${x - c * 1.2} ${y - a * 1.8 - b * 1.8 - c * 1.7}h${c * 2.4}M${x - c * .7} ${y - a * 1.8 - b * 1.8 - c * 1.8}v${-c}h${c * 1.4}v${c}z" class="sm-hat"/><circle cx="${x - c * .2}" cy="${y - a * 1.8 - b * 1.8 - c * 1.15}" r="${Math.max(.8, c * .14)}" class="sm-eye"/>` : ''}</svg>`;
 };
-// What is told while it plays. Only things the records hold.
-function lines_(D) {
-  const shut = D.people.filter(r => r.kind === 'shut'), depth = D.people.filter(r => r.kind === 'depth' && inCounty(r)), most = depth.reduce((a, r) => !a || r.in > a.in ? r : a, null), o = [];
-  if (D.first) o.push([D.from, 'snow', 'Rain in the city. Snow in the mountains'], [D.first, 'snow', 'Rain turns to snow at Sea-Tac airport']);
-  if (shut.length) { o.push([shut[0].t + 1, 'shut', 'The county closes its first road']); if (shut.length > 7) o.push([shut[Math.floor(shut.length / 2)].t, 'shut', `${Math.floor(shut.length / 2) + 1} county roads closed so far`]); }
-  if (most) o.push([Math.min(...depth.map(r => r.t)) + 3600, 'depth', `Volunteers measure the snow. The most is ${most.in} in, near ${/renton/i.test(most.place) ? 'Renton' : most.place}`]);
-  o.push([D.to - 5400, 'hill', `${shut.length} county road closures. Now look at your own way`]); return o.sort((a, b) => a[0] - b[0]);
+// What is told while it plays: news and records, each with its source and its own time
+let beatsOf = null, news = null;
+export async function ready(D) {
+  news ||= await once('data/news.json').catch(() => ({}));
+  const shut = D.people.filter(r => r.kind === 'shut'), depth = D.people.filter(r => r.kind === 'depth' && inCounty(r)), most = depth.reduce((a, r) => !a || r.in > a.in ? r : a, null), N = news[D.id];
+  const at = { from: D.from, first: D.first, shut: shut[0]?.t, depth: most?.t, to: D.to }, word = { in: most?.in, place: /renton/i.test(most?.place) ? 'Renton' : most?.place, shut: shut.length };
+  const l = N ? N.beats.map(([t, i, h, s, k]) => ({ t: typeof t === 'string' ? at[t] : t, i, h: h.replace(/{(\w+)}/g, (_, w) => word[w]), s, src: N.src[k][0] })) : [{ t: D.from, i: 'snow', h: 'The storm begins', s: 'Snow, reports and closures come in by the hour.', src: 'Public records' }, { t: D.to, i: 'hill', h: 'Now look at your own route', s: '', src: '' }];
+  beatsOf = l.filter(x => x.t != null && x.t >= D.from - 1 && x.t <= D.to).sort((a, b) => a.t - b.t); beatsOf.forEach((x, i, l) => { if (i && x.t < l[i - 1].t + 60) x.t = Math.min(D.to, l[i - 1].t + 1800); }); return beatsOf;   // two at the same minute: one after the other
 }
-let raf = 0, sample = 0, pops = [], hideT = 0;
-export function stop(end) { cancelAnimationFrame(raf); raf = 0; pops = []; const c = $('#fx'); c.getContext('2d').clearRect(0, 0, c.width, c.height); clearTimeout(hideT); if (end) hideT = setTimeout(hide, 9000); }
-export function hide() { clearTimeout(hideT); $('#show').hidden = true; document.body.classList.remove('playing'); }
+let raf = 0, sample = 0, pops = [];
+export function stop() { cancelAnimationFrame(raf); raf = 0; pops = []; const c = $('#fx'); c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+export function hide() { $('#show').hidden = true; document.body.classList.remove('playing'); }
 export function pop(r) { if (pops.length < 60) pops.push({ r, at: performance.now() }); }
-export function tell(D, T) {
-  const el = $('#show'), l = lines_(D).filter(x => x[0] <= T).at(-1);
-  if (el.hidden || !el.firstChild) { el.hidden = false; el.innerHTML = `<div class="when-now"></div><div class="men">${(D.snow.places || []).map(() => '<div><i></i><b></b><span></span></div>').join('')}</div><p></p>`; }
+// The card keeps its size from the first second to the last: every line has its place, empty or not
+export function tell(D, T, done) {
+  const el = $('#show'), l = beatsOf || [], n = Math.max(0, l.filter(x => x.t <= T + 1).length - 1), x = l[n];
+  if (el.hidden || !el.firstChild) { el.hidden = false; el.innerHTML = `<header><div class="when-now"></div><button class="ib" data-quit aria-label="Back to the map">${icon('x')}</button></header><div class="beat"></div><ol class="pips">${l.map(() => '<li></li>').join('')}</ol><div class="men">${(D.snow.places || []).map(() => '<div><i></i><b></b><span></span></div>').join('')}</div><div class="after"><button class="go" data-quit="route">${icon('route')}Check my route</button></div>`; }
   el.querySelector('.when-now').textContent = long(Math.round(T / 900) * 900);
   (D.snow.places || []).forEach((p, i) => { const d = el.querySelectorAll('.men > div')[i], z = snowAt(D.snow, p.lon, p.lat, p.ft, T).inches, key = z.toFixed(1); if (d.dataset.k === key) return; d.dataset.k = key; d.querySelector('i').innerHTML = man(z); d.querySelector('b').textContent = key + ' in'; d.querySelector('span').textContent = p.name; });
-  const t = l ? icon(l[1], 20) + `<span>${l[2]}</span>` : '', p = el.querySelector('p'); if (p.dataset.k !== t) { p.dataset.k = t; p.innerHTML = t; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+  el.classList.toggle('done', !!done);
+  const b = el.querySelector('.beat'); if (!x || b.dataset.k === String(n)) return;
+  b.dataset.k = n; b.innerHTML = `<i>${icon(x.i, 30)}</i><div><h2>${x.h}</h2><p>${x.s}</p><small>${x.src}</small></div>`; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
+  el.querySelectorAll('.pips li').forEach((p, k) => { p.classList.toggle('on', k <= n); });
 }
 export function start(map, D, time, dark) {
   const c = $('#fx'), g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), box = map.getContainer().getBoundingClientRect(), W = c.width = box.width * k, H = c.height = box.height * k, NX = 14, NY = 9, rate = new Float32Array(NX * NY); let last = performance.now(); sample = 0;
@@ -53,5 +59,5 @@ export function start(map, D, time, dark) {
     }
     g.globalAlpha = 1;
   };
-  cancelAnimationFrame(raf); raf = requestAnimationFrame(step); clearTimeout(hideT); document.body.classList.add('playing');
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
 }

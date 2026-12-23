@@ -9,10 +9,11 @@ import { KINDS } from './people.js';
 import { km } from './snow.js';
 import * as snowmap from './snowmap.js';
 import * as show_ from './play.js';
-import { make, style, LOOK, STEPS } from './map.js';
+import { make, style, LOOK, STEPS, EDGE } from './map.js';
 import * as roads from './route.js';
 import { empty, sum } from './car.js';
 import * as drives from './cams.js';
+import { live } from './live.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
@@ -68,7 +69,7 @@ function timebar() {
   const top = Math.max(...b, 1e-9);
   el.className = '';
   el.innerHTML = `<button class="ib play" id="play" aria-label="Play the storm">${icon('play')}</button><div class="track"><p><b id="tl"></b><span id="tn"></span></p><svg viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${b.map((v, i) => v > top * .004 ? `<rect data-h="${i}" x="${i + .1}" y="${(20 - v / top * 20).toFixed(2)}" width=".8" height="${(v / top * 20).toFixed(2)}"/>` : '').join('')}</svg><input type="range" id="tr" min="${D.from}" max="${D.to}" step="900" aria-label="Time in the storm"></div>`;
-  $('#tr').value = S.t; $('#tr').oninput = e => { stop(); show_.hide(); at(+e.target.value); }; $('#play').onclick = () => playing ? stop() : play();
+  $('#tr').value = S.t; $('#tr').oninput = e => { stop(); at(+e.target.value); if (document.body.classList.contains('playing')) show_.tell(S.data, S.t); }; $('#play').onclick = () => playing ? stop() : play();
   label();
 }
 function label() {
@@ -85,27 +86,41 @@ function at(t) {
   }
   letItSnow(); label(); if (!playing) again();
 }
-// The first 14 hours, when the lowlands got their snow, take most of the time; the rest goes by quickly
-const LONG = 26000, QUICK = .62;
-function play(again_) {
-  const D = S.data; if (!D) return; const first = Math.min(14 * 3600, (D.to - D.from) / 2); if (again_ || S.t >= D.to - 1) at(D.from);
-  // From the beginning, show the whole county: the mountains and the lowlands tell different stories
-  if (again_ && !S.tilt) map.fitBounds([[-122.5, 47.22], [-121.33, 47.77]], { padding: small.matches ? { top: 190, bottom: 120, left: 0, right: 0 } : { top: 150, bottom: 110, left: 40, right: 110 }, duration: calm.matches ? 0 : 1500 });
-  if (small.matches && story) hide(); else if (story) { $('#card').hidden = true; document.body.classList.remove('has-card'); }
-  const share = t => t < D.from + first ? (t - D.from) / first * QUICK : QUICK + (t - D.from - first) / (D.to - D.from - first) * (1 - QUICK), when = p => p < QUICK ? D.from + p / QUICK * first : D.from + first + (p - QUICK) / (1 - QUICK) * (D.to - D.from - first);
-  const p0 = share(S.t), t0 = performance.now(), beat = calm.matches ? 1300 : 130; let was = S.t; stop();
-  const tick = () => {
-    const t = when(Math.min(1, p0 + (performance.now() - t0) / LONG)); at(t); $('#tr').value = S.t; show_.tell(D, S.t);
-    if (!calm.matches) for (const r of D.people) if (r.t > was && r.t <= S.t && (r.sea ? S.layers.sea : S.layers.people)) show_.pop(r);
-    was = S.t; if (S.t >= D.to) stop(true);
-  };
-  playing = setInterval(tick, beat); if (!calm.matches) show_.start(map, D, () => S.t, () => S.theme === 'dark'); else document.body.classList.add('playing'); tick();
-  $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Pause');
+// The storm is told in steps. Each one stays long enough to read, whatever the clock does between them
+const READ = 4600; let seat = null, pace = [];
+function play(from0) {
+  const D = S.data; if (!D || !map) return; stop(); if (from0 || S.t >= D.to - 1) S.t = D.from;
+  show_.ready(D).then(l => {
+    if (S.data !== D) return;
+    pace = l.map((x, i) => [i * READ, x.t]); pace.push([l.length * READ, D.to]);
+    if (!document.body.classList.contains('playing')) { seat = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }; document.body.classList.add('playing'); if (!$('#panel').hidden) closePanel(); ask(); shut(); }
+    show_.tell(D, S.t); wholeCounty();
+    const inv = t => { for (let i = pace.length - 1; i > 0; i--) if (t >= pace[i - 1][1]) { const [a, u] = pace[i - 1], [b, v] = pace[i]; return a + (v > u ? Math.min(1, (t - u) / (v - u)) : 0) * (b - a); } return 0; };
+    const when = p => { for (let i = 1; i < pace.length; i++) if (p < pace[i][0]) { const [a, u] = pace[i - 1], [b, v] = pace[i]; return u + (p - a) / (b - a) * (v - u); } return D.to; };
+    const end = pace.at(-1)[0], p0 = inv(S.t), t0 = performance.now(); let was = S.t;
+    const tick = () => {
+      const p = p0 + performance.now() - t0; at(when(p)); $('#tr').value = S.t; show_.tell(D, S.t, p >= end - READ);
+      if (!calm.matches) for (const r of D.people) if (r.t > was && r.t <= S.t && (r.sea ? S.layers.sea : S.layers.people)) show_.pop(r);
+      was = S.t; if (p >= end) stop();
+    };
+    playing = setInterval(tick, calm.matches ? 1300 : 130); if (!calm.matches) show_.start(map, D, () => S.t, () => S.theme === 'dark'); tick();
+    $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Pause');
+  });
 }
-function stop(end) { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(end); if (!end) { document.body.classList.remove('playing'); if (small.matches) show_.hide(); } if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
+// All of King County in the room the story card leaves free
+function wholeCounty() {
+  const c = $('#show').getBoundingClientRect(), f = $('.foot').getBoundingClientRect(), wide = innerWidth >= 900;
+  map.setMaxBounds(null); map.fitBounds(wide || innerWidth > 599 ? [[-122.53, 47.09], [-121.2, 47.78]] : [[-122.46, 47.3], [-121.58, 47.74]], { padding: less(wide ? { top: 20, bottom: innerHeight - f.top + 16, left: c.right + 16, right: 20 } : { top: c.bottom + 10, bottom: innerHeight - f.top + 10, left: 6, right: 6 }), bearing: 0, pitch: 0, duration: calm.matches ? 0 : 900 });
+}
+function stop() { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(); if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } }
+// Everything goes back to where it was before the storm was played
+function quit(route) {
+  if (!document.body.classList.contains('playing')) return; stop(); show_.hide(); if (S.data && !S.data.live) { at(S.data.to); if ($('#tr')) $('#tr').value = S.t; }
+  map.setMaxBounds(EDGE); if (seat) map.easeTo({ ...seat, duration: calm.matches ? 0 : 700 }); seat = null; again(); if (route) { cur = 'from'; box.from.focus(); }
+}
 
 async function load(id) {
-  stop(); show_.hide(); which = id; const mine = id;
+  quit(); which = id; const mine = id;
   document.body.classList.add('busy');
   try {
     let D;
@@ -123,27 +138,40 @@ async function load(id) {
 function show(html, focus) {
   story = false;
   const el = $('#card'); el.innerHTML = html; el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-card');
-  el.querySelectorAll('.cam img').forEach(watchCam); if ($('#along')) along();
+  watchAll(el); if ($('#along')) along();
   const dv = el.querySelector('.drive'); if (dv) drive(dv);
   if (focus) el.querySelector('h2').focus({ preventScroll: true });
+}
+// The car on the map, pointing the way the road goes there
+function carAt(W, at) {
+  const c = W.plan[W.pick].coords; let best = 9e9, b = 0;
+  for (let i = 1; i < c.length; i++) { const u = (c[i][0] - c[i - 1][0]) * .675, v = c[i][1] - c[i - 1][1], x = (at[0] - c[i - 1][0]) * .675, y = at[1] - c[i - 1][1], l = u * u + v * v; if (!l) continue; const k = Math.max(0, Math.min(1, (x * u + y * v) / l)), d = (x - k * u) ** 2 + (y - k * v) ** 2; if (d < best) { best = d; b = Math.atan2(u, v) * 57.3; } }
+  W.dot = FC([pt(at, { b })]); map.getSource('dot')?.setData(W.dot);
 }
 // The cameras along the way. The same way keeps its running pictures when only the card's numbers change
 let driving = null;
 function drive(el) {
   const W = S.way, R = W.plan[W.pick]; if (driving?.R === R && driving.live === !!S.data?.live) { el.replaceWith(driving.el); return; }
   driving = { R, el, live: !!S.data?.live };
-  drives.mount(el, R.cams, R.coords, { calm: () => calm.matches, say, move: at => { if (S.way !== W || W.plan[W.pick] !== R) return; W.dot = FC([pt(at, {})]); map.getSource('dot')?.setData(W.dot); },
+  drives.mount(el, R.cams, R.coords, { calm: () => calm.matches, say, move: at => { if (S.way !== W || W.plan[W.pick] !== R) return; carAt(W, at); },
     note: `Pictures from ${time.clock(time.now())}${S.data?.live ? '' : ' today, not from the storm'}. Each camera points its own way.` });
 }
 // A camera that does not answer: a saved copy if this page carries one, else the next camera, else a link to the picture
 const watchCam = i => { i.onerror = () => nextCam(i); i.onload = () => drives.isSign(i) && nextCam(i); };
+const watchAll = el => el.querySelectorAll('.cam > img, .cam > [data-live]').forEach(x => x.dataset.live === undefined ? watchCam(x) : film(x));
+// A live video camera in the card. After half a minute it rests, with a button to go on
+async function film(box) {
+  const f = box.closest('.cam'), v = await live(f.dataset.url, f.querySelector('b').textContent); if (!f.isConnected) return v?.end(); if (!v) return nextCam(box);
+  const b = Object.assign(document.createElement('button'), { className: 'dv-play', hidden: true, innerHTML: icon('play', 26) }), w = Object.assign(document.createElement('div'), { className: 'film' }); b.setAttribute('aria-label', 'Play the live video again'); w.append(v, b); box.replaceWith(w);
+  v.addEventListener('rest', () => { b.hidden = false; }); b.onclick = () => { b.hidden = true; v.again(); }; new MutationObserver((_, o) => { if (!w.isConnected) { v.end(); o.disconnect(); } }).observe($('#card'), { childList: true, subtree: true });
+}
 async function nextCam(img) {
   const f = img.closest('.cam'); if (!f) return;
-  if (window.savedCamera && !img.src.startsWith('blob:')) { const s = await window.savedCamera(f.dataset.url).catch(() => null); if (s) { img.src = s.url; const t = f.querySelector('span'); t.textContent = t.textContent.replace(/Camera at [^.]*\./, `Saved picture, ${time.stamp(s.t)}.`); return; } }
+  if (window.savedCamera && img.src && !img.src.startsWith('blob:')) { const s = await window.savedCamera(f.dataset.url).catch(() => null); if (s) { img.src = s.url; const t = f.querySelector('span'); t.textContent = t.textContent.replace(/Camera at [^.]*\./, `Saved picture, ${time.stamp(s.t)}.`); return; } }
   const [n, ...rest] = f.dataset.rest.split(',').filter(Boolean);
   if (!n) { const a = Object.assign(document.createElement('p'), { className: 'noimg' }); a.innerHTML = `The camera did not answer. <a href="${esc(f.dataset.url)}" target="_blank" rel="noopener">Try its own page</a>`; return img.replaceWith(a); }
   const [i, d] = n.split(':'); f.outerHTML = card.camera(S.camRows[i], card.miles(+d), !S.data?.live, rest);
-  $$('#card .cam img').forEach(watchCam);
+  watchAll($('#card'));
 }
 const mode = () => shown?.way ? 'way' : shown?.p ? 'block' : '';
 function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.way) return hide(); setEnd('from', null); setEnd('to', null); hello(); }
@@ -163,8 +191,8 @@ function hit(point, focus, r = 9) {
   const cam = q(['cams']); if (cam.length) { shown = null; setPick(null); return show(card.camCard(S.camRows[cam[0].properties.n], S), focus); }
   const shut = q(['shut']); if (shut.length) { shown = null; setPick(null); return show(card.shutCard(shut[0].properties), focus); }
   const ll = map.unproject([point.x, point.y]);
-  if (map.getZoom() < 12) { map.easeTo({ center: ll, zoom: 14.4, duration: calm.matches ? 0 : 700 }); return map.once('idle', () => hit({ x: map.project(ll).x, y: map.project(ll).y }, focus, 24)); }
-  const bl = near(q(['blocks']), ll); if (bl) return pickBlock(bl.properties, mid(bl, ll), focus);
+  const bl = near(q(['blocks', 'main']), ll);   // a click never moves the map
+  if (bl) return pickBlock(bl.properties, mid(bl, ll), focus);
   if (r < 40) return hit(point, focus, r + 16);
   if (focus) say('No street here. Move the map a little.'); else if (!S.way) hide();
 }
@@ -174,7 +202,7 @@ function mid(f, ll) { const l = lines(f.geometry)[0], m = l[Math.floor(l.length 
 const room = () => small.matches ? { top: document.body.classList.contains('has-way') ? 40 : 230, bottom: Math.round(innerHeight * .52) + 16, left: 34, right: 84 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
 let trip = 0;
 function go(where, zoom, id, focus) {   // id: a block number, 0 = whatever is there, null = only move
-  const mine = ++trip, o = { center: where, zoom, padding: room(), duration: calm.matches ? 0 : 1100 };
+  const mine = ++trip, o = { center: where, zoom: Math.max(map.getZoom(), Math.min(zoom, 13.6)), padding: room(), duration: calm.matches ? 0 : 1100 };
   let left = 40;
   const land = () => {
     if (mine !== trip) return;
@@ -207,17 +235,17 @@ async function choose(h) {
   const k = cur; box[k].value = h.name; shut(); wipes();
   let f; try { f = h.kind === 'me' ? { at: await whereAmI(), zoom: 16 } : await search.find(h); } catch (e) { if (h.kind === 'me') { box[k].value = ''; wipes(); } return say(typeof e === 'string' ? e : 'That did not load. Try once more.'); }
   if (!f) return say('That street has no block to show.');
-  if (h.num && !f.exact) say('That number was not found. This is the closest block.');
+  if (h.num && !f.exact) say('That number was not found. This is the closest one.');
   if (small.matches) box[k].blur();
   setEnd(k, { at: f.at, id: h.big ? 0 : f.id ?? 0, name: h.name });
   if (!(ends.from && ends.to)) { if (h.big) hide(); go(f.at, f.zoom, h.big ? null : f.id ?? 0, false); if (!small.matches) box[k === 'from' ? 'to' : 'from'].focus({ preventScroll: true }); shut(); }
 }
-function setEnd(k, v) { ends[k] = v; box[k].value = v ? v.name : ''; wipes(); if (ends.from && ends.to) makeWay(); else dropWay(); }
+function setEnd(k, v) { ends[k] = v; box[k].value = v ? v.name : ''; wipes(); S.pins = FC(['from', 'to'].filter(x => ends[x]).map(x => pt(ends[x].at, { n: x === 'from' ? 'A' : 'B' }))); if (ends.from && ends.to) makeWay(); else { dropWay(); draw(); } }
 function dropWay() { walk++; if (!S.way) return; S.way = null; fold(); if (mode() === 'way') { shown = null; hide(); } draw(); }
 const feat = (coords, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: coords } });
 // Pieces next to each other with the same colour go in one line
 const painted = R => { const o = []; for (const s of R.steps) { const c = s.s === null ? null : STEPS.filter(x => Math.abs(s.s) >= x).at(-1) ?? 0, l = o.at(-1); if (l && l.c === c) l.p.push(...s.c.slice(1)); else o.push({ c, p: [...s.c] }); } return FC(o.map(x => feat(x.p, x.c === null ? {} : { s: x.c }))); };
-function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); }
+function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); carAt(W, a[0]); }
 async function makeWay(still) {
   const mine = ++walk, from = ends.from, to = ends.to; document.body.classList.add('busy'); if (!roads.ready()) say('Reading the road network');
   try {
@@ -239,13 +267,13 @@ const less = r => { const p = map.getPadding(); return { top: r.top - p.top, bot
 function showWay(move) {
   shown = { way: true }; setPick(null); show(card.route(S.way, S)); if (!move) return;
   const all = [...S.way.plan.quick.coords, ...S.way.plan.easy.coords], x = all.map(c => c[0]), y = all.map(c => c[1]);
-  map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: less(room()), maxZoom: 16, bearing: map.getBearing(), pitch: map.getPitch(), duration: calm.matches ? 0 : 1100 });
+  map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: less(room()), maxZoom: 14.5, bearing: map.getBearing(), pitch: map.getPitch(), duration: calm.matches ? 0 : 1100 });
 }
 function along(e) {
   const el = $('#along'), R = S.way.plan[S.way.pick], first = !e && R.steps[el.dataset.step], m = first ? first.at + first.d / 2 : el.value / 1000 * R.m, s = first || R.steps.find(x => m <= x.at + x.d) || R.steps.at(-1), f = Math.min(1, Math.max(0, (m - s.at) / s.d)), n = f * (s.c.length - 1), i = Math.min(s.c.length - 2, Math.floor(n)), k = n - i, a = s.c[i], b = s.c[i + 1];
   const h = $('#hair'); h.hidden = false; h.style.left = `calc(${el.value / 10}% + ${(11 - el.value / 1000 * 22).toFixed(1)}px)`;
   const t = `${s.name || 'Unnamed street'}: ${card.slopeSay(s.s)}${s.inch != null ? `, about ${s.inch.toFixed(1)} in of snow` : ''}`; $('#spot').textContent = t; el.setAttribute('aria-valuetext', t);
-  S.way.dot = FC([pt([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], {})]); map.getSource('dot')?.setData(S.way.dot); el.oninput = along;
+  carAt(S.way, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); el.oninput = along;
 }
 for (const k in box) {
   const q = box[k];
@@ -271,7 +299,7 @@ function ask(p, focus) {
   el.innerHTML = `<p>${esc(spot.name)}</p><button data-here="from"><i>A</i>From here</button><button data-here="to"><i>B</i>To here</button>`; el.hidden = false;
   el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, p.x + 6)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, p.y + 6)) + 'px'; if (focus) el.querySelector('button').focus();
 }
-addEventListener('resize', () => ask());
+let sized = 0; addEventListener('resize', () => { ask(); clearTimeout(sized); sized = setTimeout(() => document.body.classList.contains('playing') && wholeCounty(), 250); });
 // ---- your car
 function carButton() { const c = S.car, on = !empty(c); $('#car-b').innerHTML = `${icon('car')}<span>Car</span>`; $('#car-b').classList.toggle('set', on); $('#car-b').setAttribute('aria-label', on ? 'Your car: ' + sum(c) : 'Your car, if you like'); }
 function setCar(v) {
@@ -281,12 +309,13 @@ function setCar(v) {
 // ---- panels
 function openPanel(k) {
   const el = $('#panel'); el.dataset.kind = k; el.innerHTML = panels[k](S); el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-panel');
-  $$('.tools [data-panel]').forEach(b => b.setAttribute('aria-expanded', b.dataset.panel === k)); if (k === 'car') $('#panel').classList.add('side-l'); else $('#panel').classList.remove('side-l');
+  $$('.tools [data-panel]').forEach(b => b.setAttribute('aria-expanded', b.dataset.panel === k)); el.classList.toggle('side-l', k === 'car'); el.classList.toggle('big-p', k === 'insights'); if (k === 'insights') panels.fill(el);
 }
 function closePanel() { $('#panel').hidden = true; document.body.classList.remove('has-panel'); $$('.tools [data-panel]').forEach(b => b.setAttribute('aria-expanded', false)); from?.isConnected && from.focus(); from = null; }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.tools')) menu(false); return; }
   if (b.dataset.panel) { const open = $('#panel').dataset.kind === b.dataset.panel && !$('#panel').hidden; if (open) return closePanel(); from = b; openPanel(b.dataset.panel); $('#panel h2').focus({ preventScroll: true }); }
+  if ('quit' in b.dataset) return quit(b.dataset.quit === 'route');
   if (b.dataset.when && b.dataset.when !== which) load(b.dataset.when);
   if (b.dataset.car) return setCar(b.dataset.car);
   if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
@@ -294,17 +323,17 @@ document.addEventListener('click', e => {
   if (b.dataset.end && shown?.p) { const p = shown.p, at = shown.at, k = b.dataset.end; setEnd(k, { at, id: p.i, name: `${p.n}${p.b ? ', ' + p.b.split(' to ')[0] : p.k ? ' ' + p.k : ''}` }); if (!S.way && !(ends.from && ends.to)) say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); }
   if (b.dataset.here && spot) { const v = spot, k = b.dataset.here; ask(); setEnd(k, v); if (!S.way && !(ends.from && ends.to)) { if (story) hide(); say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); } return; }
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
-  if ('play' in b.dataset) { closePanel(); if (S.way) closeCard(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
+  if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
   if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); }
   if ('tilt' in b.dataset) { if (!map) return; S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
   if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
 });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#ask').hidden) { ask(); map.getCanvas().focus({ preventScroll: true }); } else if (!$('#panel').hidden) closePanel(); else if ($('.tools').classList.contains('open')) { menu(false); $('#layers-b').focus(); } else if (!$('#card').hidden) closeCard(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('playing')) return quit(); if (!$('#ask').hidden) { ask(); map.getCanvas().focus({ preventScroll: true }); } else if (!$('#panel').hidden) closePanel(); else if ($('.tools').classList.contains('open')) { menu(false); $('#layers-b').focus(); } else if (!$('#card').hidden) closeCard(); });
 function menu(on) { $('.tools').classList.toggle('open', on); $('#layers-b').setAttribute('aria-expanded', on); }
 $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
-function retheme() { S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
+function retheme() { if (playing) stop(); S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
 $('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
 darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 $('#credit').innerHTML = `Seattle, King County, USGS, <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a> <a href="methods.html">No promise that it is right</a>`;
@@ -326,7 +355,7 @@ try {
   const turnBy = d => map.easeTo({ bearing: Math.round((map.getBearing() + d) / 45) * 45, duration: calm.matches ? 0 : 450 });
   $('#tl-b').onclick = () => turnBy(-45); $('#tr-b').onclick = () => turnBy(45); $('#north').onclick = () => map.easeTo({ bearing: 0, duration: calm.matches ? 0 : 450 });
   const needle = () => { $('#north svg').style.transform = `rotate(${-map.getBearing()}deg)`; }; map.on('rotate', needle); needle();
-  map.on('click', e => { menu(false); if (askedAt > Date.now() - 700) return; ask(); hit(e.point); });
+  map.on('click', e => { menu(false); if (document.body.classList.contains('playing')) return; if (askedAt > Date.now() - 700) return; ask(); hit(e.point); });
   map.on('contextmenu', e => { e.originalEvent.preventDefault(); ask(e.point); }); map.on('movestart', e => { if (e.originalEvent) ask(); });
   // iPhones send no right-click for a long press, so it is timed here. A second finger or a moved one is a map gesture
   let press = 0, down = null; const box = map.getCanvasContainer(), drop = () => { clearTimeout(press); press = 0; };

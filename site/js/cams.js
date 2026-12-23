@@ -2,6 +2,7 @@
 import { icon } from './icons.js';
 import { esc } from './net.js';
 import { km } from './snow.js';
+import { isLive, live } from './live.js';
 const NEAR = .12, GAP = .25, MOST = 14, X = 75.2, Y = 111.2;   // km
 export const fresh = u => `${u}${u.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 60000)}`;
 // Seattle sends a small sign when a camera is down
@@ -28,7 +29,7 @@ export const html = l => l.length < 2 ? '' : `<section class="drive" aria-label=
   <div class="dv-road"><i class="dv-done"></i>${l.map((c, i) => `<button data-cam="${i}" style="left:${(c.km / l.all * 100).toFixed(2)}%" aria-label="Camera ${i + 1} of ${l.length}: ${esc(c.name)}"></button>`).join('')}<em>${icon('car', 24)}</em></div><p class="fine"></p></section>`;
 export function mount(el, l, coords, { calm, note, move, say }) {
   const $ = s => el.querySelector(s), stage = $('.dv-stage'), HOLD = 2600, GO = 750, got = new Map(); let i = -1, on = false, raf = 0, run = 0, now = l[0].km, dead = 0;
-  const get = n => { if (!l[n]) return Promise.resolve(null); if (!got.has(n)) got.set(n, new Promise(ok => { const im = new Image(), late = setTimeout(() => ok(null), 9000); im.referrerPolicy = 'no-referrer'; im.onload = () => { clearTimeout(late); ok(isSign(im) ? null : im); }; im.onerror = () => { clearTimeout(late); ok(null); }; im.alt = `Traffic camera at ${l[n].name}`; im.src = fresh(l[n].url); })); return got.get(n); };
+  const get = n => { if (!l[n]) return Promise.resolve(null); if (!got.has(n)) got.set(n, isLive(l[n].url) ? live(l[n].url, l[n].name) : new Promise(ok => { const im = new Image(), late = setTimeout(() => ok(null), 9000); im.referrerPolicy = 'no-referrer'; im.onload = () => { clearTimeout(late); ok(isSign(im) ? null : im); }; im.onerror = () => { clearTimeout(late); ok(null); }; im.alt = `Traffic camera at ${l[n].name}`; im.src = fresh(l[n].url); })); return got.get(n); };
   const put = d => { now = d; const p = (d / l.all * 100).toFixed(2) + '%'; $('.dv-road em').style.left = p; $('.dv-done').style.width = p; move(placeAt(coords, d)); };
   const button = () => { const b = $('.dv-play'), end = i === l.length - 1; b.innerHTML = icon(on ? 'pause' : 'play', 26); b.setAttribute('aria-label', on ? 'Pause the cameras' : end ? 'Play the cameras again' : 'Play the cameras'); };
   const glide = (to, ms, mine) => new Promise(ok => { cancelAnimationFrame(raf); if (calm()) { put(to); return ok(); } const a = now, t0 = performance.now(); let last = 0; const f = t => { if (mine !== run || !el.isConnected) return ok(); const k = Math.min(1, (t - t0) / ms); if (t - last > 30 || k === 1) { last = t; put(a + (to - a) * k * k * (3 - 2 * k)); } k < 1 ? raf = requestAnimationFrame(f) : ok(); }; raf = requestAnimationFrame(f); });
@@ -37,13 +38,15 @@ export function mount(el, l, coords, { calm, note, move, say }) {
     const mark = $(`[data-cam="${n}"]`);
     if (!im) { mark.classList.add('off'); dead++; if (dead >= l.length) { on = false; button(); $('.dv-wait').hidden = false; $('.dv-wait').textContent = 'None of these cameras answered.'; } return false; }
     get(n + 1); get(n + 2); $('.dv-wait').hidden = true;
-    const old = [...stage.querySelectorAll('img')], c = l[n], back = n < i; i = n;
-    im.getAnimations().forEach(a => a.cancel()); stage.prepend(im); old.forEach(o => { if (o !== im) stage.insertBefore(im, o); });
+    const old = [...stage.querySelectorAll('img,video')], c = l[n], back = n < i; i = n;
+    im.getAnimations().forEach(a => a.cancel()); stage.prepend(im); old.forEach(o => { if (o !== im) stage.insertBefore(im, o); }); if (im.end) im.again();
+    // a video that has gone by stops loading, and is asked for again if someone comes back to it
+    for (const [k, p] of got) if (isLive(l[k].url) && (k < n - 1 || k > n + 2)) { got.delete(k); p.then(v => v?.end()); }
     if (!calm()) {   // the old picture rushes past, the next one comes up the road
       old.forEach(o => { if (o === im) return; o.getAnimations().forEach(a => a.pause()); o.animate([{ transform: getComputedStyle(o).transform, opacity: 1, filter: 'blur(0)' }, { transform: `scale(${back ? .7 : 2.1})`, opacity: 0, filter: 'blur(9px)' }], { duration: ms, easing: 'cubic-bezier(.55,0,.8,.5)', fill: 'forwards' }).finished.then(() => o.remove(), () => {}); });
       im.animate([{ transform: `scale(${back ? 1.35 : .8})`, filter: 'blur(5px)' }, { transform: 'scale(1)', filter: 'blur(0)', offset: ms / (HOLD + 1600), easing: 'linear' }, { transform: 'scale(1.09)', filter: 'blur(0)' }], { duration: HOLD + 1600, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
     } else old.forEach(o => o !== im && o.remove());
-    $('.dv-sign b').textContent = c.name; $('.dv-sign span').textContent = `${(c.km / 1.609).toFixed(1)} mi from the start`; $('.dv-sign').classList.add('on');
+    $('.dv-sign b').textContent = c.name; $('.dv-sign span').textContent = `${isLive(c.url) ? 'Live video, ' : ''}${(c.km / 1.609).toFixed(1)} mi from the start`; $('.dv-sign').classList.add('on');
     el.querySelectorAll('[data-cam]').forEach((b, k) => { b.classList.toggle('past', k < n); k === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); }); button();
     return true;
   }
@@ -58,7 +61,7 @@ export function mount(el, l, coords, { calm, note, move, say }) {
     }
     on = false; button();
   }
-  const hold = () => { run++; on = false; cancelAnimationFrame(raf); stage.querySelectorAll('img').forEach(x => x.getAnimations().forEach(a => a.playState === 'running' && a.pause())); button(); };
+  const hold = () => { run++; on = false; cancelAnimationFrame(raf); stage.querySelectorAll('img,video').forEach(x => x.getAnimations().forEach(a => a.playState === 'running' && a.pause())); button(); };
   $('.dv-play').onclick = () => { if (on) return hold(); play(i === l.length - 1 ? 0 : Math.max(0, i + 1)); };
   $('.dv-road').onclick = async e => { const b = e.target.closest('[data-cam]'); if (!b) return; hold(); const mine = ++run, n = +b.dataset.cam; glide(l[n].km, 500, mine); if (!await show(n, mine, 500) && mine === run) say('That camera did not answer.'); };
   $('.fine').textContent = note;

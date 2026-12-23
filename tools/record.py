@@ -9,14 +9,22 @@ COLS = ['snow', 'branch', 'wires', 'plows']; KIND = {'Snow and Ice': 'snow', 'Ve
 import calendar
 utc = lambda s: calendar.timegm(time.strptime(s, '%Y-%m-%dT%H:%M:%SZ'))
 
+ask = lambda u: json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'seattle-snow-route'}), timeout=40))
+# One advisory can cover many areas and reach each one at another hour, so the time is read for each area
+AREAS = {'WAZ315': 'Seattle and the lowlands', 'WAZ314': 'Eastside', 'WAZ302': 'Mountains and foothills', 'WAZ303': 'Mountains and foothills', 'WAZ307': 'Mountains and foothills'}
 def warnings(since):
-    """Winter watches, warnings and advisories for King County, with the minute each one went out."""
-    out = []
+    """Winter watches, warnings and advisories for King County, with the minute each one went out for that area."""
+    out = {}
     for y in sorted({time.gmtime(since).tm_year, time.gmtime().tm_year}):
-        for e in json.load(urllib.request.urlopen(urllib.request.Request(IEM + str(y), headers={'User-Agent': 'seattle-snow-route'}), timeout=40))['events']:
-            city = 'City of Seattle' in e['locations']
-            if e['phenomena'] in WINTER and (city or 'King' in e['locations']) and utc(e['expire']) > since: out.append({'name': f"{e['ph_name']} {e['sig_name']}", 'where': 'Seattle and the lowlands' if city else 'Mountains and foothills', 'out': utc(e['product_issue']), 'from': utc(e['issue']), 'to': utc(e['expire'])})
-    return sorted(out, key=lambda e: e['out'])
+        for e in ask(IEM + str(y))['events']:
+            if e['phenomena'] not in WINTER or not ('Seattle' in e['locations'] or 'King' in e['locations'] or 'Eastside' in e['locations']) or utc(e['expire']) <= since: continue
+            for u in ask(f"https://mesonet.agron.iastate.edu/json/vtec_event.py?wfo=KSEW&year={y}&phenomena={e['phenomena']}&significance={e['significance']}&etn={e['eventid']}")['ugcs']:
+                if u['ugc'] not in AREAS or utc(u['utc_expire']) <= since: continue
+                w = {'name': f"{e['ph_name']} {e['sig_name']}", 'where': AREAS[u['ugc']], 'out': utc(u['utc_product_issue']), 'from': utc(u['utc_issue']), 'to': utc(u['utc_expire'])}
+                k = (w['name'], w['where']); o = next((x for x in out.values() if (x['name'], x['where']) == k and x['from'] < w['to'] and w['from'] < x['to']), None)
+                if o: o.update(out=min(o['out'], w['out']), to=max(o['to'], w['to']), **{'from': min(o['from'], w['from'])})
+                else: out[len(out)] = w
+    return sorted(out.values(), key=lambda e: e['out'])
 
 def hours_of(rows_of):
     h = {}

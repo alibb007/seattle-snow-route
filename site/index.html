@@ -9,7 +9,7 @@
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="lib/maplibre-gl.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/pages.css">
 <script>try{var t=localStorage.getItem('hc-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -41,7 +41,7 @@
   <button id="layers-b" aria-expanded="false" aria-controls="layers"><span class="ico" data-i="layers"></span>Layers</button>
   <button data-tilt aria-pressed="false" aria-label="3D view"><span class="ico" data-i="hill"></span>3D</button>
   <button data-panel="storm"><span class="ico" data-i="clock"></span>Storm</button>
-  <a href="findings.html"><span class="ico" data-i="chart"></span>Findings</a>
+  <button data-panel="insights"><span class="ico" data-i="chart"></span>Insights</button>
   <div id="layers" role="group" aria-label="Layers"></div>
 </nav>
 <div class="zoom" role="group" aria-label="Move the map">
@@ -59,6 +59,7 @@
   <p id="credit"></p>
 </div>
 
+<div id="tip" role="status" hidden></div>
 <aside id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-h" hidden></aside>
 <div id="ask" role="group" aria-label="Use this place" hidden></div>
 <p id="say" role="status"></p>

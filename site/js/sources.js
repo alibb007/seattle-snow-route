@@ -23,5 +23,8 @@ export const SOURCES = [
   { name: 'State road alerts', use: 'Trees down, crashes and closures on state roads, without road work', terms: NONE, url: 'https://data.wsdot.wa.gov/arcgis/rest/services/TravelInformation/TravelInfoRoadAlerts/FeatureServer', read: '22 Dec 2026', live: 'road' },
   { name: 'Local news', use: 'Headlines and links from the news feeds of eight local sites', terms: 'Each site keeps its own rights. Only the title, the time and the link are shown.', url: 'https://westseattleblog.com/feed/', read: '22 Dec 2026' },
   { name: 'Mastodon', use: 'How many public posts under Seattle tags speak of snow or ice. The posts are not saved', terms: 'Public timeline, read without an account.', url: 'https://docs.joinmastodon.org/methods/timelines/', read: '22 Dec 2026' },
-  { name: 'MapLibre and Overpass', use: 'The map drawing library and the lettering', terms: 'BSD 3-Clause; SIL Open Font License 1.1', url: 'https://github.com/maplibre/maplibre-gl-js', read: '22 Dec 2026' },
+  { name: 'Bellevue traffic cameras', use: 'Live video from 142 cameras, from the city\'s own server', terms: NONE, url: 'https://trafficmap.bellevuewa.gov/', read: '22 Dec 2026' },
+  { name: 'King County addresses', use: 'Finding the address you type', terms: 'Same terms as King County GIS.', url: 'https://gis-kingcounty.opendata.arcgis.com/', read: '22 Dec 2026' },
+  { name: 'News reports', use: 'Flights, crashes, power and what the city did, in the storm replay and Insights', terms: 'Each site keeps its own rights. Told in our own words, with a link.', url: 'findings.html', read: '22 Dec 2026' },
+  { name: 'MapLibre, hls.js and Overpass', use: 'The map drawing library, live video and the lettering', terms: 'BSD 3-Clause; Apache 2.0; SIL Open Font License 1.1', url: 'https://github.com/maplibre/maplibre-gl-js', read: '22 Dec 2026' },
 ];

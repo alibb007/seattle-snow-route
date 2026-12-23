@@ -9,6 +9,7 @@ const P = {
   hill: 'M2 19h20L15 7l-4 6l-3-3z', up: 'M12 20V5M6 11l6-6l6 6', shut: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M7 12h10', back: 'M15 5l-7 7l7 7', out: 'M9 5H5v14h14v-4M13 4h7v7M20 4l-9 9',
   swap: 'M8 4v15M4 15l4 4l4-4M16 20V5M12 9l4-4l4 4', car: 'M3 16v-4l3-1l3-5h7l4 5l2 1v4zM7 16.500a2 2 0 1 0 .1 0M17 16.500a2 2 0 1 0 .1 0',
   left: 'M4 10a8.500 8.500 0 1 1 1 7M4 4v6h6', right: 'M20 10a8.500 8.500 0 1 0-1 7M20 4v6h-6', north: 'M12 3l5 17l-5-4l-5 4z', crash: 'M12 3l2.200 5.200L20 6l-2.500 5.200L22 14l-5.500.5L16 20l-4-3.500L8 20l-.5-5.500L2 14l4.500-2.800L4 6l5.800 2.200z', clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3.500 2',
+  plane: 'M12 3c1.200 0 1.800 1.200 1.800 2.500V10l7 4v2l-7-2v4l2 1.500V21l-3.800-1L8.200 21v-1.500l2-1.500v-4l-7 2v-2l7-4V5.500C10.200 4.200 10.800 3 12 3z', bus: 'M5 4h14v13H5zM5 11h14M7.500 17v2.500M16.500 17v2.500M8 14h.1M16 14h.1', signal: 'M8 3h8v18H8zM12 7h.1M12 12h.1M12 17h.1',
   check: 'M12 3a9 9 0 1 0 .1 0M8 12.500l3 3l5.500-6.500',
   key: 'M8 11a4 4 0 1 0 .1 0M11 12l9-9M17 6l3 3',
 };
@@ -27,5 +28,15 @@ export function sign(n, fill, ink) {
   const w = Math.ceil(g.measureText(n).width) + 14, h = 22; c.width = w * k; c.height = h * k; g.scale(k, k);
   g.beginPath(); g.roundRect(1, 1, w - 2, h - 2, 6); g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = ink; g.stroke();
   g.font = font; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h / 2 + 1.5);
+  return g.getImageData(0, 0, c.width, c.height);
+}
+// The car on the way, seen from above and nose up, so the map can turn it along the road
+export function carTop(fill, ink) {
+  const k = 2, c = document.createElement('canvas'), g = c.getContext('2d'), W = 34, H = 52; c.width = W * k; c.height = H * k; g.scale(k, k); g.lineJoin = 'round';
+  const box = (x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill(); };
+  for (const [x, y] of [[4, 11], [26, 11], [4, 32], [26, 32]]) box(x, y, 4, 9, 2, '#0b1a29');
+  g.beginPath(); g.roundRect(6, 4, 22, 44, [10, 10, 7, 7]); g.fillStyle = fill; g.fill(); g.lineWidth = 2.5; g.strokeStyle = ink; g.stroke();
+  g.fillStyle = '#e9f4fb'; g.beginPath(); g.moveTo(9.5, 20); g.quadraticCurveTo(17, 14, 24.5, 20); g.lineTo(22.5, 25); g.lineTo(11.5, 25); g.closePath(); g.fill();
+  box(11.5, 37, 11, 4, 1.5, '#e9f4fb'); box(9, 5.5, 4.5, 3, 1.5, '#fff3d6'); box(20.5, 5.5, 4.5, 3, 1.5, '#fff3d6');
   return g.getImageData(0, 0, c.width, c.height);
 }

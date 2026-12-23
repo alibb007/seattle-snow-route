@@ -1,17 +1,13 @@
 // "What people say": every source is one adapter with the same shape.
 //   id, name, icon        what the page shows
 //   sea                   only Seattle publishes it, so it has its own layer and is never counted for the whole county
-//   off                   set when the source is not connected; the page says so and draws nothing
 //   storm(files)          rows saved for a past storm
 //   live(net, since)      rows of the last day, read from the public feed
 // A row is {t: seconds, lon, lat, kind: one of KINDS, in?, place?, note?}. Never a name, handle or address.
-// X and Reddit need a key, and a key can never sit in a public page. When there is one, tools/people_sources.py
-// reads them in the 15-minute job and saves rows of this same shape: then delete `off` here and read them with fromSaves().
 import { fromLocal, iso } from './time.js';
 import { inBox, km } from './snow.js';
 const SEA = 'https://data.seattle.gov/resource/';
 const KIND = { 'Snow and Ice': 'snow', 'Vegetation Near Power Lines': 'branch' };
-const fromSaves = id => (net, since) => net.saves('people.json').then(d => (d[id] || []).filter(r => r.t >= since));
 export const KINDS = {
   snow: { name: 'Snow and ice', icon: 'snow', color: '#0b5394' }, branch: { name: 'Branch near power line', icon: 'branch', color: '#1d5f3a' },
   wires: { name: 'Wires down', icon: 'wires', color: '#6b3a00' }, mvi: { name: 'Crash call to 911', icon: 'crash', color: '#4a2c91' }, shut: { name: 'County road closed', icon: 'shut', color: '#8f1d1d' }, road: { name: 'State road alert', icon: 'shut', color: '#7a3b06' },
@@ -44,6 +40,4 @@ export const PEOPLE = [
       const r = a.features.map(f => f.properties).filter(p => p.wfo === 'SEW' && p.typetext === 'SNOW' && inBox(p.lon, p.lat)).map(p => ({ kind: 'depth', t: Date.parse(p.valid) / 1000, lon: p.lon, lat: p.lat, in: +p.magf, place: p.city }));
       for (const f of b.features) { const p = f.properties, [lon, lat] = f.geometry?.coordinates || []; if (p.snow >= .1 && inBox(lon, lat) && !r.some(x => km(x.lon, x.lat, lon, lat) < 1.3 && Math.abs(x.in - p.snow) < .15)) r.push({ kind: 'depth', t: fromLocal(day + 'T07:00:00'), lon: +lon.toFixed(2), lat: +lat.toFixed(2), in: +p.snow.toFixed(1), place: p.name }); }
       return r; } },
-  { id: 'x', name: 'X', icon: 'key', off: 'Needs a key', live: fromSaves('x') },
-  { id: 'reddit', name: 'Reddit', icon: 'key', off: 'Needs a key', live: fromSaves('reddit') },
 ];

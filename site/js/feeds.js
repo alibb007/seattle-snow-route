@@ -31,7 +31,7 @@ export async function storm(s) {
   await snowmap.load(D + 'snow.png', pic, snow);
   return { id: s.id, live: false, first: snow.first, from: s.from, to: s.to, name: s.name, snow, proof, 
     pic: pic,
-    seen: FC(seen), byBlock, people: PEOPLE.filter(p => !p.off).flatMap(p => p.storm(files).map(r => p.sea ? { ...r, sea: 1 } : r)).sort((a, b) => a.t - b.t),
+    seen: FC(seen), byBlock, people: PEOPLE.flatMap(p => p.storm(files).map(r => p.sea ? { ...r, sea: 1 } : r)).sort((a, b) => a.t - b.t),
     closures: FC(reports.closures.flatMap(c => c.lines.map(l => line(l, { t: c.start, end: c.end || 4e9, name: c.name })))) };
 }
 
@@ -63,7 +63,7 @@ export async function heightFt(lon, lat) {
 export async function live(told) {
   const at = now(), since = at - 86400, cfg = await once('config.json').catch(() => ({})), out = {}, status = {};
   const net = { json, saves: f => cfg.saves ? json(cfg.saves + f) : Promise.reject(new Error('no saves')) };
-  const jobs = [...Object.entries(LIVE).filter(([id]) => !(cfg.off || []).includes(id.replace('plow-', ''))).map(([id, f]) => [id, f.name, f.read]), ...PEOPLE.filter(p => !p.off && !p.pins).map(p => [p.id, p.name, () => p.live(net, since)])];
+  const jobs = [...Object.entries(LIVE).filter(([id]) => !(cfg.off || []).includes(id.replace('plow-', ''))).map(([id, f]) => [id, f.name, f.read]), ...PEOPLE.filter(p => !p.pins).map(p => [p.id, p.name, () => p.live(net, since)])];
   if (cfg.saves) jobs.push(['saved', 'King County Metro', async () => { const d = await net.saves('latest.json'); return [d]; }]);
   await Promise.all(jobs.map(async ([id, name, read]) => {
     try { out[id] = await read(); status[id] = { name, n: out[id].length, at: now() }; }
@@ -71,7 +71,7 @@ export async function live(told) {
     told?.(Object.keys(status).length, jobs.length);
   }));
   const seen = ['plow-kc', 'plow-red', 'plow-kir', 'plow-sea'].flatMap(k => out[k] || []).filter(f => f.properties.t >= since);
-  const people = [...PEOPLE.filter(p => !p.off && !p.pins).flatMap(p => out[p.id].map(r => p.sea ? { ...r, sea: 1 } : r)), ...out.shut.filter((f, i, a) => !i || a[i - 1].properties.name !== f.properties.name).map(f => { const c = f.geometry.coordinates, [lon, lat] = c[Math.floor(c.length / 2)]; return { kind: 'shut', t: f.properties.t, lon, lat, note: f.properties.name }; })].filter(r => r.t >= since).sort((a, b) => a.t - b.t);
+  const people = [...PEOPLE.filter(p => !p.pins).flatMap(p => out[p.id].map(r => p.sea ? { ...r, sea: 1 } : r)), ...out.shut.filter((f, i, a) => !i || a[i - 1].properties.name !== f.properties.name).map(f => { const c = f.geometry.coordinates, [lon, lat] = c[Math.floor(c.length / 2)]; return { kind: 'shut', t: f.properties.t, lon, lat, note: f.properties.name }; })].filter(r => r.t >= since).sort((a, b) => a.t - b.t);
   const deep = people.filter(r => r.kind === 'depth' && inBox(r.lon, r.lat));
   let snow = null;
   if (deep.length >= 8) {

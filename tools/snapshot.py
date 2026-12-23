@@ -3,12 +3,11 @@ Usage: python snapshot.py <saves folder> [--dry]      (only Python's own library
   <day>/<kind>.ndjson   one row a line, only rows not saved before, same shapes as tools/storm_raw
   latest.json           snow notices from Metro, local headlines and a count of public posts, for the page
   record.json           the log the page draws: counts for each hour, and when each warning went out
-  people.json           rows from sources that need a key (none is connected yet)
 Staff names, truck ids, street addresses and request numbers are never written."""
 import datetime as D, json, re, sys, time, urllib.parse, urllib.request, zoneinfo
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent)); import people_sources, record
+sys.path.insert(0, str(Path(__file__).parent)); import record
 PT = zoneinfo.ZoneInfo('America/Los_Angeles'); NOW = int(time.time()); SINCE = NOW - 26 * 3600
 KC = 'https://gismaps.kingcounty.gov/arcgis/rest/services/RoadAlerts/'; SEA = 'https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/'; SOC = 'https://data.seattle.gov/resource/'
 KINDS = ['Snow and Ice', 'Vegetation Near Power Lines']
@@ -100,9 +99,8 @@ def main(out, dry=False):
         log[k] = f'{len(rows)} rows, {new} new'
     me = got['metro']; log.update({k: got[k][1] and 'no answer: ' + got[k][1] or str(got[k][0])[:80] for k in ('metro', 'posts')})
     latest = {'at': NOW, 'metro': me[0], 'news': [dict(zip(('t', 'site', 'title', 'url'), r)) for r in (got['news'][0] or [])[:12]], 'posts': got['posts'][0]}
-    people, off = people_sources.read_all(SINCE); log['not connected'] = '; '.join(off.values())
     if not dry:
-        out.mkdir(parents=True, exist_ok=True); (out / 'latest.json').write_text(json.dumps(latest)); (out / 'people.json').write_text(json.dumps(people))
+        out.mkdir(parents=True, exist_ok=True); (out / 'latest.json').write_text(json.dumps(latest))
         if not (out / 'record.json').exists(): (out / 'record.json').write_bytes((Path(__file__).parent.parent / 'site/data/record.json').read_bytes())
         r = record.update(out, out / 'record.json', reading=NOW); log['record'] = f"{len(r['hours'])} hours, {len(r['warnings'])} warnings"
     for k, v in log.items(): print(f'{k:16} {v}')

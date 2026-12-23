@@ -12,16 +12,21 @@ def look(c):
             at = r.headers.get('Last-Modified'); im = Image.open(io.BytesIO(r.read())); im.draft('L', (256, 256)); a = np.asarray(im.convert('L').resize((32, 32)), float)
         return a[:28], at and (time.time() - email.utils.parsedate_to_datetime(at).timestamp()) / 86400   # the last rows can hold a clock
     except Exception: return None
-got = {}; left = C
+VIDEO = 5   # Bellevue: live video, so the test is a playlist that answers, not a picture
+def plays(c):
+    try: return urllib.request.urlopen(urllib.request.Request(c[3], headers={'User-Agent': 'seattle-snow-route'}), timeout=15).read(200).startswith(b'#EXTM3U')
+    except Exception: return False
+got = {}; left = [c for c in C if c[4] != VIDEO]; videos = [c for c in C if c[4] == VIDEO]
 for go in range(3):
     if go: time.sleep(4)
     with ThreadPoolExecutor(24) as x: res = list(x.map(look, left))
     got |= {c[3]: r for c, r in zip(left, res) if r}; left = [c for c, r in zip(left, res) if not r]
 why = {c[3]: 'no picture' for c in left}
+with ThreadPoolExecutor(16) as x: why |= {c[3]: 'no video' for c, up in zip(videos, x.map(plays, videos)) if not up}
 for c in C:
     r = got.get(c[3])
     if r and r[1] and r[1] > 1: why[c[3]] = 'old picture'
-for own in {c[4] for c in C}:
+for own in {c[4] for c in C} - {VIDEO}:
     k = [c for c in C if c[4] == own and c[3] in got]; a = np.array([got[c[3]][0] for c in k])
     for c, g in zip(k, a):
         if (np.abs(a - g).mean((1, 2)) < 2).sum() >= 3 and g.std() > 8: why[c[3]] = 'unavailable sign'

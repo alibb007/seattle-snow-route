@@ -13,6 +13,9 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | King County Metro | Number of snow notices | The page must show: "Transit scheduling, geographic, and real-time data provided by permission of King County" | [terms](https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps) |
 | City of Redmond | Routes, plows, cameras | No terms found | [service](https://gis.redmond.gov/arcgis/rest/services/SnowPlow/SnowRoutes/MapServer) |
 | City of Kirkland | Routes, cameras | None found on the routes. Its street status feed says "all rights reserved", so it is switched off | [service](https://services2.arcgis.com/loGMwowmR0OPlOQb/arcgis/rest/services/AVL_Street_Status/FeatureServer) |
+| City of Bellevue, traffic cameras | Live video from 142 cameras, played from the city's own server and stopped after 30 seconds, as on its own page | No terms found | [traffic map](https://trafficmap.bellevuewa.gov/) |
+| King County address points | Address search: number, street, city and place. No names of people | Same terms as King County GIS | [open data](https://gis-kingcounty.opendata.arcgis.com/) |
+| News reports, December 2026 | Counts in the storm replay and in Insights, in our own words with a link | Each site keeps its own rights | listed in `site/data/news.json` |
 | City of Bellevue | Routes | "Any commercial use or sale of this data, or portions thereof, is prohibited without express written authorization" | [service](https://services1.arcgis.com/EYzEZbDhXZjURPbP/arcgis/rest/services/SnowRoutes/FeatureServer) |
 | City of Kent | Routes | "you are hereby permitted by the City to copy, distribute, and otherwise use the information" (not to sell) | [service](https://services3.arcgis.com/AME2ELqJ7UG0JjrU/arcgis/rest/services/PUB_TRAN_SnowIceRoutes/FeatureServer) |
 | City of Burien | Routes | No terms found | [service](https://services6.arcgis.com/pZ4CUxkTrr0NFJXS/arcgis/rest/services/Snow_Plowing_Routes/FeatureServer) |
@@ -25,11 +28,11 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Washington State DOT, road alerts | Trees down, crashes, closures on state roads | No terms found | [service](https://data.wsdot.wa.gov/arcgis/rest/services/TravelInformation/TravelInfoRoadAlerts/FeatureServer) |
 | Local news feeds | Title, time and link of eight sites' winter stories | Each site keeps its own rights | listed in `tools/snapshot.py` |
 | Mastodon | A count of public posts | Public timeline, read without an account | [timelines](https://docs.joinmastodon.org/methods/timelines/) |
-| MapLibre GL, Overpass | Map drawing, lettering | BSD 3-Clause; SIL Open Font License 1.1 (both files are in `site/`) | [MapLibre](https://github.com/maplibre/maplibre-gl-js) |
+| MapLibre GL, hls.js, Overpass | Map drawing, live video, lettering | BSD 3-Clause; Apache 2.0; SIL Open Font License 1.1 (the files are in `site/`) | [MapLibre](https://github.com/maplibre/maplibre-gl-js) |
 
 ## Ask before going public
 
-- **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (README, How it runs).
+- **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (`"off": ["kir"]` in `site/config.json`).
 - **Bellevue and King County:** fine for a free page with no sales. No adverts and no paid version without their written yes.
 - **WSDOT, Redmond, Burien:** no sentence that allows or forbids. A short e-mail to each would settle it.
 
@@ -37,10 +40,8 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 
 | Source | Result |
 |---|---|
-| X, Reddit | Need a key. An adapter is ready in `tools/people_sources.py`; the page says "Not connected" |
 | SeeClickFix | Answered 403 to our reader. Left alone. Its data is CC BY-NC-SA 3.0 |
 | Bluesky | Its public search answered 403 to our reader. Left alone |
-| Bellevue cameras | 235 cameras, all video or a web page, no still picture |
 | State crash portal | Gives date and place, not the road surface. Used to check the copy: 34,847 of 34,848 crashes in 2019 are in both, about 1 m apart |
 | Seattle road temperature | Its newest row is from June 2026 |
 | Seattle plow map | Answers, but had no rows on 22 December. Its record of this storm is gone |
