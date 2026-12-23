@@ -29,7 +29,7 @@ const sky = falls => `<svg viewBox="0 0 90 90" aria-hidden="true"><circle cx="45
 const CRASH = '<a href="methods.html#terms">State crash reports, 2018 to 2023</a>';
 // One finding: the sentence, one line on what it means, the picture, then what it rests on
 const tile = (cls, head, line, art, facts, src) => `<section class="t ${cls}"><div class="say"><h2>${head}</h2><p>${line}</p></div><div class="art">${art}</div><div class="proof"><h3>${icon('check', 20)}The evidence</h3><ul>${facts.map(f => `<li>${f}</li>`).join('')}</ul><p>Source: ${src}</p></div></section>`;
-const span = (r, u = '%') => `${Math.round(r.lo)}${u} to ${Math.round(r.hi)}${u}`;
+const span = (r, u = '%') => `${Math.round(r.lo)}${u} and ${Math.round(r.hi)}${u}`;
 try {
   const F = await (await fetch('data/findings.json')).json(), P = F.storm.places, r = F.steep15, D = F.days, worst = D.list.find(d => d[0] === D.top[0]), clear = { n: F.falling.ice.of - F.falling.ice.n, lo: 100 - F.falling.ice.hi, hi: 100 - F.falling.ice.lo };
   $('.grid').innerHTML = tile('hero', `Snow and ice crashes are <em>${r.ratio.toFixed(0)} times</em> as common on the steepest streets`, `For every 1,000 crashes on dry road, flat streets had ${F.steep[0].toFixed(0)} on snow or ice. Streets of 15% or steeper had ${F.steep[3].toFixed(0)}.`, `${hills(F)}<p class="keys">Crashes on snow or ice for every 1,000 on dry road, by how steep the street is</p>`,

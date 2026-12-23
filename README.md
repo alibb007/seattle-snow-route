@@ -24,9 +24,9 @@ It is a folder of plain files (`site/`, 37 MB). It needs no server, account or k
 | Reports, Seattle only | Service requests, 911 wires down and crash calls. We found no other city that publishes these, so they have their own layer, off at the start |
 | News | Local headlines and a count of public Mastodon posts |
 | Routes | 182,125 pieces of road, searched in your browser. Where you go is not sent anywhere |
-| Past crashes | 3,950 on snow or ice, 2018 to 2023, from the state's reports for the whole county: 446 on Seattle streets, 1,418 on other streets, 2,086 on highways |
+| Past crashes | 3,950 on snow or ice, 2018 to 2023, from the state's reports for the whole county: 446 on Seattle streets, 1,418 on other streets, 2,086 on highways. Findings counts 3,972: the other 22 had no street within 50 ft, so the map leaves them out |
 | Live Cameras | 664 cameras from Seattle, WSDOT, Redmond, King County and Kirkland. On 22 December we took out 76 more that showed an "unavailable" sign or a picture over a day old. A route plays the ones along it, in order |
-| Freeways and ramps | Drawn from King County's road network so the map matches the real roads. They have no steepness, because the ground height under a bridge is not the height of the road |
+| Freeways and ramps | Drawn from King County's road network so the map matches the real roads. They have no steepness, because the height data gives the ground, and bridges would come out wrong |
 
 ## Do crashes happen on the hills?
 
