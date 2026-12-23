@@ -4,7 +4,7 @@ See how steep and how snowy your drive is before you take it.
 
 **[Try it live](https://alibb007.github.io/seattle-snow-route/)** · [Insights](https://alibb007.github.io/seattle-snow-route/findings.html) · [Methods](docs/METHODS.md) · [Data sources](SOURCES.md)
 
-![A route across Bellevue with its slip level, a gentler way and the live cameras along it](docs/route.jpg)
+![A route from Queen Anne to West Seattle: the quickest way has a 15% hill, the gentler one 8% and takes 2 minutes more](docs/route.jpg)
 
 Enter a start and a destination anywhere in King County, Washington. You get a slip level, the steepest block on the way, an estimate of the snow there, a gentler way when there is one, and the live traffic cameras along it.
 

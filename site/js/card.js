@@ -18,7 +18,7 @@ export const steepWord = s => s == null ? 'Not worked out' : s < 2 ? 'Nearly fla
 export const ramp = (s, theme) => { const i = STEPS.filter(x => s >= x).length; return i ? LOOK[theme].steep[i - 1] : LOOK[theme].flat; };
 // The street seen from the side, at its true angle. The white layer is the snow estimate, thicker than life.
 export function wedge(s, inches, theme, w = 320) {
-  const rise = Math.min(35, s ?? 0) / 100 * (w - 20), h = Math.max(46, rise + 40), b = h - 6, y = b - 8 - rise, cap = inches ? Math.min(16, 3 + inches * 2) : 0;
+  const rise = Math.min(35, s ?? 0) / 100 * (w - 20), cap = inches ? Math.min(16, 3 + inches * 2) : 0, h = Math.max(rise + cap + 24, rise * .3 + cap + 50), b = h - 6, y = b - 8 - rise;
   const deg = -Math.atan2(rise, w - 20) * 180 / Math.PI, cx = 10 + (w - 20) * .3, cy = b - 8 - rise * .3 - cap;
   return `<svg class="wedge" viewBox="0 0 ${w} ${h.toFixed(0)}" role="img" aria-label="The street from the side at its true angle"><path d="M10 ${b}V${b - 8}L${w - 10} ${y.toFixed(1)}V${b}z" fill="${s == null ? 'var(--line)' : ramp(s, theme)}"/>${cap ? `<path d="M10 ${b - 8}L${w - 10} ${y.toFixed(1)}V${(y - cap).toFixed(1)}L10 ${b - 8 - cap}z" class="cap"/>` : ''}<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(2)})" class="car"><path d="M2-5h40v-7q0-3-4-3l-6-1-6-6H13l-6 7-3 1q-2 1-2 4z"/><circle cx="11" cy="-4.500" r="4.500"/><circle cx="33" cy="-4.500" r="4.500"/></g></svg>`;
 }

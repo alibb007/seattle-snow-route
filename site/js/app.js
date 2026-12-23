@@ -227,6 +227,7 @@ function list(none) {
 async function type() {
   const mine = ++turn, v = box[cur].value.trim(); hot = -1;
   if (v.length < 2) { hits = v ? [] : [HERE]; return list(); }
+  hits = hits.filter(h => h !== HERE); if (!hits.length) list('Looking for it');
   try { const h = await search.suggest(v); if (mine === turn) { hits = h; list(h.length ? '' : 'No street or place by that name in King County'); } } catch { if (mine === turn) { hits = []; list('The street list did not load. Try once more.'); } }
 }
 const inCounty = c => !(c[0] < -122.6 || c[0] > -121 || c[1] < 47.05 || c[1] > 47.82);
