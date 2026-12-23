@@ -21,6 +21,7 @@ const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
 const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: true, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
 const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Live Cameras', 'cam']];
 let story = false, before = null;
+let ready; const up = new Promise(r => { ready = r; });   // the map can be drawn on
 let map, storms = [], which = null, shown = null, playing = 0, from = null;
 const say = t => { $('#say').textContent = ''; requestAnimationFrame(() => $('#say').textContent = t); $('#say').classList.toggle('on', !!t); clearTimeout(say.z); say.z = setTimeout(() => $('#say').classList.remove('on'), 5000); };
 const FC = features => ({ type: 'FeatureCollection', features });
@@ -30,7 +31,7 @@ $$('[data-i]').forEach(e => e.innerHTML = icon(e.dataset.i, 20));
 for (const [id, i] of [['zin', 'plus'], ['zout', 'minus'], ['me', 'me'], ['swap', 'swap'], ['tl-b', 'left'], ['tr-b', 'right'], ['north', 'north']]) $('#' + id).innerHTML = icon(i);
 
 const keep = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }, kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
-function draw() { paintSnow(); map.setStyle(style(S), { diff: true }); }
+function draw() { if (!map) return; paintSnow(); map.setStyle(style(S), { diff: true }); }
 function paintSnow() { const D = S.data; if (!D?.pic || !D.snow?.grid) return false; return snowmap.paint(D.snow, D.pic.bands, LOOK[S.theme].snow, S.t); }
 // The picture is a canvas: after it changes, the map has to take it up again
 function letItSnow() { if (paintSnow()) { const s = map.getSource('snow'); if (s?.play) { s.play(); s.pause(); } } }
@@ -86,13 +87,13 @@ function at(t) {
   letItSnow(); label(); if (!playing) again();
 }
 // The storm is told in steps. Each one stays long enough to read, whatever the clock does between them
-const READ = 4600; let seat = null, pace = [];
+const READ = 4600; let seat = null, pace = [], plays = 0;
 function play(from0) {
-  const D = S.data; if (!D || !map) return; stop(); if (from0 || S.t >= D.to - 1) S.t = D.from;
+  const D = S.data; if (!D || D.live || !map) return; stop(); const mine = ++plays; if (from0 || S.t >= D.to - 1) S.t = D.from;
   show_.ready(D).then(l => {
-    if (S.data !== D) return;
+    if (S.data !== D || mine !== plays) return;
     pace = l.map((x, i) => [i * READ, x.t]); pace.push([l.length * READ, D.to]);
-    if (!document.body.classList.contains('playing')) { seat = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }; document.body.classList.add('playing'); if (!$('#panel').hidden) closePanel(); ask(); shut(); }
+    if (!document.body.classList.contains('playing')) { seat = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }; document.body.classList.add('playing'); reports(true); if (!$('#panel').hidden) closePanel(); ask(); shut(); }
     show_.tell(D, S.t); wholeCounty();
     const inv = t => { for (let i = pace.length - 1; i > 0; i--) if (t >= pace[i - 1][1]) { const [a, u] = pace[i - 1], [b, v] = pace[i]; return a + (v > u ? Math.min(1, (t - u) / (v - u)) : 0) * (b - a); } return 0; };
     const when = p => { for (let i = 1; i < pace.length; i++) if (p < pace[i][0]) { const [a, u] = pace[i - 1], [b, v] = pace[i]; return u + (p - a) / (b - a) * (v - u); } return D.to; };
@@ -113,8 +114,12 @@ function wholeCounty() {
 }
 function stop() { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(); if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } }
 // Everything goes back to where it was before the storm was played
+// A route hides the reports. The storm brings back the ones that were on, and puts them away again after it
+let aside = null;
+function reports(on) { if (on ? !before : !aside) return; if (on) { aside = S.layers; S.layers = { ...before }; } else { S.layers = aside; aside = null; } chrome(); draw(); }
 function quit(route) {
-  if (!document.body.classList.contains('playing')) return; stop(); show_.hide(); if (S.data && !S.data.live) { at(S.data.to); if ($('#tr')) $('#tr').value = S.t; }
+  plays++;
+  if (!document.body.classList.contains('playing')) return; stop(); show_.hide(); reports(false); if (S.data && !S.data.live) { at(S.data.to); if ($('#tr')) $('#tr').value = S.t; }
   map.setMaxBounds(EDGE); if (seat) map.easeTo({ ...seat, duration: calm.matches ? 0 : 700 }); seat = null; again(); if (which !== 'now') load('now'); if (route) { cur = 'from'; box.from.focus(); }
 }
 
@@ -143,7 +148,7 @@ async function load(id, fresh) {
     const D = carry(await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === id) { p.max = m; p.value = n; } }));
     if (which !== id) return;
     S.live = D; take(D); timebar();
-  } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id, true); }
+  } catch (e) { console.error(e); if (which !== id) return; say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id, true); }
   finally { if (which === id) document.body.classList.remove('busy'); }
 }
 // ---- the card
@@ -222,6 +227,7 @@ function go(where, zoom, id, focus) {   // id: a block number, 0 = whatever is t
     const f = map.querySourceFeatures('v', { sourceLayer: 'blocks', filter: ['==', ['get', 'i'], id] })[0];
     f ? pickBlock(f.properties, where, focus) : left-- ? setTimeout(land, 200) : say('That street did not load. Try once more.');
   };
+  map.stop();   // a move still under way would end now and be taken for this one
   if (id !== null) map.once('moveend', land);
   map.easeTo(o);
 }
@@ -244,16 +250,19 @@ async function type() {
 }
 const inCounty = c => !(c[0] < -122.6 || c[0] > -121 || c[1] < 47.05 || c[1] > 47.82);
 const whereAmI = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const c = [p.coords.longitude, p.coords.latitude]; inCounty(c) ? ok(c) : no('You are outside King County.'); }, () => no('Your place was not shared.'), { timeout: 8000 }) : no('This browser cannot share a place.'));
+const asked = { from: 0, to: 0 };
 async function choose(h) {
-  const k = cur; box[k].value = h.name; shut(); wipes();
-  let f; try { f = h.kind === 'me' ? { at: await whereAmI(), zoom: 16 } : await search.find(h); } catch (e) { if (h.kind === 'me') { box[k].value = ''; wipes(); } return say(typeof e === 'string' ? e : 'That did not load. Try once more.'); }
+  const k = cur, mine = ++asked[k]; box[k].value = h.name; shut(); wipes();
+  let f; try { await up; f = h.kind === 'me' ? { at: await whereAmI(), zoom: 16 } : await search.find(h); } catch (e) { if (mine !== asked[k]) return; if (h.kind === 'me') { box[k].value = ''; wipes(); } return say(typeof e === 'string' ? e : 'That did not load. Try once more.'); }
+  if (mine !== asked[k]) return;   // another place was picked or typed while this one was looked up
   if (!f) return say('That street has no block to show.');
   if (h.num && !f.exact) say('That number was not found. This is the closest one.');
   if (small.matches) box[k].blur();
   setEnd(k, { at: f.at, id: h.big ? 0 : f.id ?? 0, name: h.name });
   if (!(ends.from && ends.to)) { if (h.big) hide(); go(f.at, f.zoom, h.big ? null : f.id ?? 0, false); if (!small.matches) box[k === 'from' ? 'to' : 'from'].focus({ preventScroll: true }); shut(); }
 }
-function setEnd(k, v) { ends[k] = v; box[k].value = v ? v.name : ''; wipes(); S.pins = FC(['from', 'to'].filter(x => ends[x]).map(x => pt(ends[x].at, { n: x === 'from' ? 'A' : 'B' }))); if (ends.from && ends.to) makeWay(); else { dropWay(); draw(); } }
+function pins() { S.pins = FC(['from', 'to'].filter(x => ends[x]).map(x => pt(ends[x].at, { n: x === 'from' ? 'A' : 'B' }))); }
+function setEnd(k, v) { asked[k]++; ends[k] = v; box[k].value = v ? v.name : ''; wipes(); pins(); if (ends.from && ends.to) makeWay(); else { dropWay(); draw(); } }
 function dropWay() { walk++; if (!S.way) return; S.way = null; fold(); if (mode() === 'way') { shown = null; hide(); } draw(); }
 const feat = (coords, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: coords } });
 // Pieces next to each other with the same colour go in one line
@@ -291,17 +300,17 @@ function along(e) {
 for (const k in box) {
   const q = box[k];
   q.addEventListener('focus', () => { cur = k; search.load().catch(() => {}); if (!ends[k] || !q.value) type(); });
-  q.addEventListener('input', () => { cur = k; if (ends[k]) { ends[k] = null; dropWay(); } type(); });
+  q.addEventListener('input', () => { cur = k; asked[k]++; if (ends[k]) { ends[k] = null; pins(); dropWay(); draw(); } type(); });
   q.addEventListener('blur', () => setTimeout(() => { if (cur === k && document.activeElement !== q) shut(); }, 150));
   q.addEventListener('keydown', e => {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) { e.preventDefault(); hot = (hot + (e.key === 'ArrowDown' ? 1 : hits.length)) % hits.length; if (hot < 0) hot = hits.length - 1; list(); $('#h' + hot).scrollIntoView({ block: 'nearest' }); }
     if (e.key === 'Escape') { e.stopPropagation(); shut(); }
   });
 }
-$('#find').addEventListener('submit', async e => { e.preventDefault(); if (hot < 0 && box[cur].value.trim().length > 1) await type(); const h = hits[Math.max(0, hot)]; if (h && (h.kind !== 'me' || hot >= 0)) choose(h); });
+$('#find').addEventListener('submit', async e => { e.preventDefault(); if (hot < 0 && ends[cur]) return; if (hot < 0 && box[cur].value.trim().length > 1) await type(); const h = hits[Math.max(0, hot)]; if (h && (h.kind !== 'me' || hot >= 0)) choose(h); });
 ul.addEventListener('mousedown', e => e.preventDefault());
 ul.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) choose(hits[+li.id.slice(1)]); });
-$('#swap').onclick = () => { const { from: a, to: b } = ends, t = box.from.value; box.from.value = box.to.value; box.to.value = t; ends.from = b; ends.to = a; wipes(); shut(); if (a && b) makeWay(); };
+$('#swap').onclick = () => { const { from: a, to: b } = ends, t = box.from.value; box.from.value = box.to.value; box.to.value = t; ends.from = b; ends.to = a; asked.from++; asked.to++; pins(); wipes(); shut(); if (a && b) makeWay(); else draw(); };
 // ---- right-click or long press: From here, To here
 let askedAt = 0, spot = null;
 function ask(p, focus) {
@@ -337,7 +346,7 @@ document.addEventListener('click', e => {
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
   if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
-  if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); }
+  if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; if (before) before[b.dataset.layer] = S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); }
   if ('tilt' in b.dataset) { if (!map) return; S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
   if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
@@ -361,7 +370,7 @@ try {
   try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
   which = 'now'; chrome();
   for (const l of ['wheel', 'drag']) $('#show').addEventListener(l, e => e.stopPropagation());
-  map = await make(S); if (location.hostname === "localhost") window.__map = map;
+  map = await make(S); ready(); if (location.hostname === "localhost") window.__map = map;
   $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut();
   $('#me').onclick = () => whereAmI().then(c => go(c, 16, 0), say);
   const turnBy = d => map.easeTo({ bearing: Math.round((map.getBearing() + d) / 45) * 45, duration: calm.matches ? 0 : 450 });

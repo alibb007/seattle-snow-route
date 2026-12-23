@@ -104,7 +104,7 @@ pl = [[x['properties']['NAME'].strip(), *x['geometry']['coordinates'][:2], 0] fo
 area = lambda x: shape(x['geometry']).representative_point()
 pl += [[x['properties']['S_HOOD'], round(area(x).x, 5), round(area(x).y, 5), 1] for x in L('hoods') if x['properties']['S_HOOD']]
 # names people use that are in no list above
-pl += [['West Seattle', -122.3868, 47.5612, 1], ['Capitol Hill', -122.3208, 47.619, 1], ['Downtown Seattle', -122.3375, 47.6117, 1], ['Sea-Tac Airport', -122.302, 47.4435, 0], ['University of Washington', -122.3095, 47.656, 0]]
+pl += [['West Seattle', -122.3868, 47.5612, 1], ['Capitol Hill', -122.3208, 47.619, 1], ['Downtown Seattle', -122.3375, 47.6117, 1], ['Sea-Tac Airport', -122.302, 47.4435, 0], ['University of Washington', -122.3095, 47.656, 0], ['Snoqualmie Pass', -121.413, 47.424, 0]]
 big = {}
 for x in L('cities'):
     g = shape(x['geometry']); n = x['properties']['CITYNAME']

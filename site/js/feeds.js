@@ -56,7 +56,7 @@ export const latest = async () => { const cfg = await once('config.json').catch(
 const dem = new Map();
 export async function heightFt(lon, lat) {
   const z = 11, n = 2 ** z, x = (lon + 180) / 360 * n, r = lat * Math.PI / 180, y = (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n, k = `${Math.floor(x)}/${Math.floor(y)}`;
-  if (!dem.has(k)) dem.set(k, (async () => { const b = await createImageBitmap(await (await fetch(`data/terrain/${z}/${k}.webp`)).blob(), { colorSpaceConversion: 'none' }); const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return g; })());
+  if (!dem.has(k)) dem.set(k, (async () => { const b = await createImageBitmap(await (await fetch(`data/terrain/${z}/${k}.webp`)).blob(), { colorSpaceConversion: 'none' }); const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); return g; })().catch(e => { dem.delete(k); throw e; }));
   const g = await dem.get(k), s = g.canvas.width, [R, G, B] = g.getImageData(Math.floor(x % 1 * s), Math.floor(y % 1 * s), 1, 1).data;
   return (R * 256 + G + B / 256 - 32768) * 3.28084;
 }
@@ -75,7 +75,8 @@ export async function live(told) {
   const deep = people.filter(r => r.kind === 'depth' && inBox(r.lon, r.lat));
   let snow = null;
   if (deep.length >= 8) {
-    try { const reports = await Promise.all(deep.map(async r => ({ ...r, ft: await heightFt(r.lon, r.lat) }))); snow = { ...fit(reports), capFt: 1500, farKm: 15, soft: 8, reports, miss: null }; if (!(snow.b > 0)) snow = null; } catch { snow = null; }
+    try { const reports = (await Promise.all(deep.map(r => heightFt(r.lon, r.lat).then(ft => ({ ...r, ft }), () => null)))).filter(Boolean);   // one past the edge of the height map is left out
+      if (reports.length >= 8) snow = { ...fit(reports), capFt: 1500, farKm: 15, soft: 8, reports, miss: null }; if (!(snow?.b > 0)) snow = null; } catch { snow = null; }
   }
   return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, seen: FC(seen), byBlock: null, people, closures: FC(out.shut), alerts: out.nws, saved: out.saved?.[0], status };
 }

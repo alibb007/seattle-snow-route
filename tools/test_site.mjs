@@ -45,6 +45,7 @@ for (const [q, name, city] of [['6081 155pl se', '6081 155th Pl SE', 'Bellevue']
 }
 { const N = Object.values(J('data/news.json'))[0]; ok('storm story: every step has a time, words and a source', N.beats.every(b => b.length === 5 && b[2] && N.src[b[4]]) && Object.values(N.src).every(s => /^https:/.test(s[1])), `${N.beats.length} steps, ${Object.keys(N.src).length} sources`); }
 { const c = J('data/cameras.json'); ok('cameras: one address each, all in the box', new Set(c.map(x => x[3])).size === c.length && c.every(x => x[1] > -122.6 && x[1] < -121 && x[2] > 47 && x[2] < 47.9 && /^https:/.test(x[3])), `${c.length} cameras`); }
+for (const q of ['the pass', 'summit at snoqualmie', 'snoqualmie pass']) ok(`search "${q}"`, (await S.suggest(q))[0]?.name === 'Snoqualmie Pass');
 ok('search with nothing to find', (await S.suggest('zzqx blorp')).length === 0);
 // 4b. routes: one-way streets, no wrong joins, the numbers equal the map's
 const Rt = await import(path.join(site, 'js/route.js')), raw = zlib.gunzipSync(fs.readFileSync('data/roads.bin')), G = Rt.read(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));

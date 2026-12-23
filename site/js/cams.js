@@ -29,15 +29,15 @@ export function placeAt(coords, d) { const at = lens(coords); let i = 1; while (
 export const html = l => l.length < 2 ? '' : `<section class="drive" aria-label="Live cameras on your way"><h3>${icon('cam')}Live cameras on your way</h3><div class="dv-stage"><p class="dv-wait">Asking the cameras</p><div class="dv-sign"><b></b><span></span></div><button class="dv-play" aria-label="Pause the cameras">${icon('pause', 26)}</button></div>
   <div class="dv-road"><i class="dv-done"></i>${l.map((c, i) => `<button data-cam="${i}" style="left:${(c.km / l.all * 100).toFixed(2)}%" aria-label="Camera ${i + 1} of ${l.length}: ${esc(c.name)}"></button>`).join('')}<em>${icon('car', 24)}</em></div><p class="fine"></p></section>`;
 export function mount(el, l, coords, { calm, note, move, say }) {
-  const $ = s => el.querySelector(s), stage = $('.dv-stage'), HOLD = 2600, GO = 750, got = new Map(); let i = -1, on = false, raf = 0, run = 0, now = l[0].km, dead = 0;
+  const $ = s => el.querySelector(s), stage = $('.dv-stage'), HOLD = 2600, GO = 750, got = new Map(); let i = -1, on = false, raf = 0, run = 0, now = l[0].km, over = false; const dead = new Set();
   const get = n => { if (!l[n]) return Promise.resolve(null); if (!got.has(n)) got.set(n, isLive(l[n].url) ? live(l[n].url, l[n].name) : new Promise(ok => { const im = new Image(), late = setTimeout(() => ok(null), 9000); im.referrerPolicy = 'no-referrer'; im.onload = () => { clearTimeout(late); ok(isSign(im) ? null : im); }; im.onerror = () => { clearTimeout(late); ok(null); }; im.alt = `Traffic camera at ${l[n].name}`; im.src = fresh(l[n].url); })); return got.get(n); };
   const put = d => { now = d; const p = (d / l.all * 100).toFixed(2) + '%'; $('.dv-road em').style.left = p; $('.dv-done').style.width = p; move(placeAt(coords, d)); };
-  const button = () => { const b = $('.dv-play'), end = i === l.length - 1; b.innerHTML = icon(on ? 'pause' : 'play', 26); b.setAttribute('aria-label', on ? 'Pause the cameras' : end ? 'Play the cameras again' : 'Play the cameras'); };
+  const button = () => { const b = $('.dv-play'), end = over; b.innerHTML = icon(on ? 'pause' : 'play', 26); b.setAttribute('aria-label', on ? 'Pause the cameras' : end ? 'Play the cameras again' : 'Play the cameras'); };
   const glide = (to, ms, mine) => new Promise(ok => { cancelAnimationFrame(raf); if (calm()) { put(to); return ok(); } const a = now, t0 = performance.now(); let last = 0; const f = t => { if (mine !== run || !el.isConnected) return ok(); const k = Math.min(1, (t - t0) / ms); if (t - last > 30 || k === 1) { last = t; put(a + (to - a) * k * k * (3 - 2 * k)); } k < 1 ? raf = requestAnimationFrame(f) : ok(); }; raf = requestAnimationFrame(f); });
   async function show(n, mine, ms = GO) {
     const im = await get(n); if (mine !== run || !el.isConnected) return false;
     const mark = $(`[data-cam="${n}"]`);
-    if (!im) { mark.classList.add('off'); dead++; if (dead >= l.length) { on = false; button(); $('.dv-wait').hidden = false; $('.dv-wait').textContent = 'None of these cameras answered.'; } return false; }
+    if (!im) { mark.classList.add('off'); dead.add(n); if (dead.size >= l.length) { on = false; button(); $('.dv-wait').hidden = false; $('.dv-wait').textContent = 'None of these cameras answered.'; } return false; }
     get(n + 1); get(n + 2); $('.dv-wait').hidden = true;
     const old = [...stage.querySelectorAll('img,video')], c = l[n], back = n < i; i = n;
     im.getAnimations().forEach(a => a.cancel()); stage.prepend(im); old.forEach(o => { if (o !== im) stage.insertBefore(im, o); }); if (im.end) im.again();
@@ -53,18 +53,18 @@ export function mount(el, l, coords, { calm, note, move, say }) {
   }
   const rest = (ms, mine) => new Promise(ok => { let left = ms, t = performance.now(); const f = () => { if (mine !== run || !el.isConnected) return ok(false); const q = performance.now(); if (!document.hidden) left -= Math.min(200, q - t); t = q; left > 0 ? setTimeout(f, 100) : ok(true); }; f(); });
   async function play(from) {
-    const mine = ++run, gone = () => { if (mine !== run) return true; if (el.isConnected) return false; on = false; button(); return true; }; on = true; button();
+    const mine = ++run, gone = () => { if (mine !== run) return true; if (el.isConnected) return false; on = false; button(); return true; }; on = true; over = false; button();
     for (let n = from; n < l.length; n++) {
       if (await get(n)) { if (gone()) return; await glide(l[n].km, i < 0 ? 1 : GO + 250, mine); }
       if (gone()) return;
       if (await show(n, mine)) await rest(HOLD, mine);
       if (gone()) return;
     }
-    on = false; button();
+    on = false; over = true; button();
   }
   const hold = () => { run++; on = false; cancelAnimationFrame(raf); stage.querySelectorAll('img,video').forEach(x => x.getAnimations().forEach(a => a.playState === 'running' && a.pause())); button(); };
-  $('.dv-play').onclick = () => { if (on) return hold(); play(i === l.length - 1 ? 0 : Math.max(0, i + 1)); };
-  $('.dv-road').onclick = async e => { const b = e.target.closest('[data-cam]'); if (!b) return; hold(); const mine = ++run, n = +b.dataset.cam; glide(l[n].km, 500, mine); if (!await show(n, mine, 500) && mine === run) say('That camera did not answer.'); };
+  $('.dv-play').onclick = () => { if (on) return hold(); play(over || i === l.length - 1 ? 0 : Math.max(0, i + 1)); };
+  $('.dv-road').onclick = async e => { const b = e.target.closest('[data-cam]'); if (!b) return; hold(); over = false; const mine = ++run, n = +b.dataset.cam; glide(l[n].km, 500, mine); if (!await show(n, mine, 500) && mine === run) say('That camera did not answer.'); };
   $('.fine').textContent = note;
   if (calm()) { on = false; const mine = ++run; put(l[0].km); (async () => { for (let n = 0; n < l.length; n++) if (await show(n, mine) || mine !== run) break; })(); button(); } else play(0);
 }

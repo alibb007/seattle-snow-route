@@ -51,11 +51,12 @@ export function block(p, at, S) {
   const sn = D?.snow ? snowAt(D.snow, at[0], at[1], p.e, D.live ? null : T) : null, plow = D && plowOf(D, p.i, at[0], at[1], T);
   const near = (D?.people || []).filter(r => r.t <= T && r.kind !== 'depth' && counted(S, r)).map(r => [km(at[0], at[1], r.lon, r.lat), r]).filter(x => x[0] < .8).sort((a, b) => b[1].t - a[1].t);
   const ice = S.crash ? S.crash.spots.filter(x => x[5].includes(p.i)).reduce((a, x) => a + x[2], 0) : null, inch = sn?.inches, last = near[0], more = [];
+  const known = closuresKnown(D), shutNear = openShut(D, T).some(l => lineDist(at[0], at[1], l) < .8);
   // Four yes-or-no facts, each a coloured tile
   const quad = [
-    p.p ? tile('route', 'Plow route', ROUTE[p.p.replace(/[0-9n]+$/, '')], 'yes') : tile('route', HAS_ROUTES[city] ? 'No plow route' : 'Route not known', HAS_ROUTES[city] ? `on ${city}'s map` : 'no map we can read', 'dim'),
+    p.p ? tile('route', 'Plow route', ROUTE[Object.keys(ROUTE).find(k => p.p.startsWith(k))], 'yes') : tile('route', HAS_ROUTES[city] ? 'No plow route' : 'Route not known', HAS_ROUTES[city] ? `on ${city}'s map` : 'no map we can read', 'dim'),
     plow ? tile('plow', 'Plow seen', (plow.about ? hour : stamp)(plow.t), 'yes') : tile('plow', 'No plow record', 'one may have come', 'dim'),
-    near.length ? tile(last[1].kind, `${near.length} report${near.length > 1 ? 's' : ''}`, 'within half a mile', 'warn-t') : tile('shut', 'No closure', 'within half a mile', 'dim'),
+    shutNear && !near.some(x => x[1].kind === 'shut') ? tile('shut', 'Road closed', 'by the county, within half a mile', 'warn-t') : near.length ? tile(KINDS[last[1].kind].icon, `${near.length} report${near.length > 1 ? 's' : ''}`, 'within half a mile', 'warn-t') : known ? tile('shut', 'No closure', 'within half a mile', 'dim') : tile('shut', 'Not known', 'closures did not load', 'dim'),
     ice === null ? tile('crash', 'Not known', 'crash records did not load', 'dim') : tile('crash', `${ice || 'No'} ice crash${ice === 1 ? '' : 'es'}`, `here, ${S.crash.years.join(' to ')}`, ice ? 'warn-t' : 'dim')];
   if (near.length) more.push(row('chat', 'Reports nearby', near.slice(0, 3).map(([d, r]) => `${KINDS[r.kind].name}, ${miles(d)}, ${stamp(r.t)}`).join('<br>')));
   if (inch != null) more.push(row('snow', 'Snow is an estimate', `${sn.noaa ? 'From NOAA\'s snowfall map. ' : `Nearest report: ${sn.near.in} in, ${miles(sn.nearKm)} away, ${stamp(sn.near.t)}. `}Worked out from the height of the street and ${D.snow.reports.length} snow reports, ${days(D.snow.reports.map(r => r.t))}. Snow that fell, not snow on the road now.${D.snow.miss ? ` Tested on the reports themselves, it was off by ${D.snow.miss} in on average.` : ''}`));
@@ -87,7 +88,18 @@ export const slopeSay = s => s === null ? 'steepness not worked out' : s === 0 ?
 const tile = (n, big, small, cls = '') => `<li class="${cls}">${icon(n, 20)}<strong>${big}</strong><span>${small}</span></li>`;
 const LEVELS = ['Low', 'Medium', 'High'];
 const gauge = n => `<svg class="gauge" viewBox="0 0 92 54" aria-hidden="true">${[0, 1, 2].map(i => { const f = k => { const a = Math.PI * (1 - k); return `${(46 + 36 * Math.cos(a)).toFixed(1)} ${(46 - 36 * Math.sin(a)).toFixed(1)}`; }; return `<path d="M${f(i / 3 + .02)}A36 36 0 0 1 ${f((i + 1) / 3 - .02)}" class="${i <= n ? 'lit' : ''}"/>`; }).join('')}<path d="M46 46L${(46 + 23 * Math.cos(Math.PI * (1 - (n + .5) / 3))).toFixed(1)} ${(46 - 23 * Math.sin(Math.PI * (1 - (n + .5) / 3))).toFixed(1)}" class="hand"/><circle cx="46" cy="46" r="5"/></svg>`;
-const shutOn = (R, S) => (S.data?.closures?.features || []).filter(f => f.properties.t <= S.t && f.properties.end > S.t && (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).some(l => l.some(q => lineDist(q[0], q[1], R.coords) < .012)));
+// A closed road counts when the way runs along it, not when it only crosses it: 40 m or more side by side, or most of a shorter one
+export function along(l, coords) {
+  const box = [0, 1].map(j => coords.reduce(([a, b], c) => [Math.min(a, c[j]), Math.max(b, c[j])], [Infinity, -Infinity])), out = l.every(q => q[0] < box[0][0] - .001) || l.every(q => q[0] > box[0][1] + .001) || l.every(q => q[1] < box[1][0] - .001) || l.every(q => q[1] > box[1][1] + .001);
+  if (out) return false; let on = 0, all = 0;
+  for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.max(1, Math.ceil(km(...a, ...b) * 100)), d = km(...a, ...b) / n; for (let k = 0; k < n; k++) { const f = (k + .5) / n; all += d; if (lineDist(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, coords) < .012) on += d; } }
+  return on >= Math.min(.04, all * .8) && on > 0;
+}
+const isShut = (f, T) => f.properties.t <= T && f.properties.end > T, parts = g => g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+const openShut = (D, T) => (D?.closures?.features || []).filter(f => isShut(f, T)).flatMap(f => parts(f.geometry));
+const closuresKnown = D => !!D && (!D.live || (D.status?.shut && D.status.shut.n !== null));
+const met = new WeakMap();   // the walk along every closed road is done once for a way
+const shutOn = (R, S) => { const D = S.data; if (!D) return []; if (met.get(R)?.D !== D) met.set(R, { D, on: (D.closures?.features || []).filter(f => parts(f.geometry).some(l => along(l, R.coords))) }); return met.get(R).on.filter(f => isShut(f, S.t)); };
 const level = (R, S) => rate(R, shutOn(R, S).length, S.car, S.data?.live ? S.way?.sky : null);
 // The level at the top of the car panel, so each choice shows what it did
 export function levelNow(S) {
@@ -102,9 +114,10 @@ export function ride(S) {
 const rideSay = S => { if (!S.way) return `An ${EXAMPLE.slope}% hill in ${EXAMPLE.inches} in of snow. Only a drawing`; const R = S.way.plan[S.way.pick], at = level(R, S).at, s = at?.s, z = at?.inch ?? R.deep; return `${s == null ? 'Your way' : slopeSay(s)[0].toUpperCase() + slopeSay(s).slice(1)}${z == null ? ', snow not known' : `, about ${z.toFixed(1)} in of snow`}. Only a drawing`; };
 export const rideCard = S => `<button class="ride" data-panel="car" aria-label="${empty(S.car) ? 'Add your car' : 'Change your car'}">${ride(S)}<span class="try">${icon('car', 20)}${empty(S.car) ? 'Add your car' : sum(S.car)}</span></button><p class="cap-t">${rideSay(S)}</p>`;
 export function route(W, S) {
-  const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && counted(S, r) && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
+  const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst] || R.steps[0], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && counted(S, r) && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
   const shut = shutOn(R, S), L = level(R, S), other = P[W.pick === 'quick' ? 'easy' : 'quick'], L2 = level(other, S), more = Math.round(P.easy.sec / 60) - Math.round(P.quick.sec / 60);
   if (shut.length) li.push(row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on'));
+  if (!closuresKnown(D)) li.push(row('shut', 'County closures not known', 'The closure feed has not answered'));
   const bare = R.streetM - R.fileM, plowed = R.fileM > 100 ? Math.round(R.plowM / R.fileM * 100) : null;
   li.push(row('hill', R.steepM > 15 ? `${miles(R.steepM / 1000)} at 10% or more` : 'Nothing at 10% or more', R.unknownM > 80 ? `${miles(R.unknownM / 1000)} not worked out: bridges and highways` : ''));
   li.push(plowed == null ? row('plow', 'No plow route file for these streets', 'Highways are not counted') : row('plow', `${plowed}% of the streets are on a plow route`, bare > 160 ? `Not counted: highways, and ${miles(bare / 1000)} where we have no route file` : 'Highways are not counted'));
@@ -114,7 +127,7 @@ export function route(W, S) {
   const tab = (k, n) => { const l = level(P[k], S).n; return `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${n}</b><strong>${mins(P[k].sec)}</strong><span class="lv l${l}"><i></i>${LEVELS[l]}, ${P[k].steep}%</span></button>`; };
   const tip = P.one ? 'We found no gentler way.' : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : L.n === 2 && L2.n === 2 ? 'Both ways have a steep part.' : '';
   return `<header><div><h2 tabindex="-1" class="ends"><span>${esc(W.from.name)}</span> <span>to ${esc(W.to.name)}</span></h2></div><button class="chg" data-change>Change</button><button class="ib" data-close aria-label="Close this route">${icon('x')}</button></header>
-    <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why}${tip ? ` <b>${tip}</b>` : ''}</p>${L.car ? `<button class="forcar" data-panel="car">${icon('car', 20)}<span>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s> ${LEVELS[L.n]} for your car. ` : ''}${L.car}</span></button>` : ''}</section>
+    <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why + (closuresKnown(D) ? '' : ' Road closures are not known.')}${tip ? ` <b>${tip}</b>` : ''}</p>${L.car ? `<button class="forcar" data-panel="car">${icon('car', 20)}<span>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s> ${LEVELS[L.n]} for your car. ` : ''}${L.car}</span></button>` : ''}</section>
     <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
     ${cams.html(R.cams ||= cams.onWay(R.coords, S.camRows))}
     <ul class="trio">${tile('hill', R.steep + '%', 'steepest')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}${!S.crash ? tile('crash', '?', 'no crash records', 'dim') : tile('crash', R.crashes, 'past ice crashes')}</ul>

@@ -10,6 +10,7 @@ export const shard = n => (n.replace(/^(N|S|E|W|NE|NW|SE|SW)\s+(?=\S)/, '').toLo
 const DIR = new Set(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']), TYPE = new Set(['st', 'ave', 'rd', 'dr', 'blvd', 'pl', 'ct', 'ln', 'pkwy', 'hwy', 'ter', 'cir', 'way', 'trl', 'loop']);
 // Short names people type, and places that are in no public list we read
 const KNOWN = { uw: 'University of Washington', udub: 'University of Washington', seatac: 'Sea-Tac Airport', airport: 'Sea-Tac Airport', 'seatac airport': 'Sea-Tac Airport', 'sea tac airport': 'Sea-Tac Airport', 'sea tac': 'Sea-Tac Airport', downtown: 'Downtown Seattle', 'the summit': 'Snoqualmie Pass', 'the pass': 'Snoqualmie Pass', 'summit at snoqualmie': 'Snoqualmie Pass' };
+const nick = text => KNOWN[tokens(text).join(' ')] || KNOWN[text.trim().toLowerCase()];
 let N, PL, A;
 // Every house number the county has, by street. The list of streets comes with the first number typed
 const numbered = async () => A ||= (await once(D + 'a_names.json')).map(([n, c, lo, hi]) => ({ n, c, lo, hi, w: tokens(n), a: 1 }));
@@ -62,7 +63,7 @@ const cityAt = c => middle[c] ||= PL.find(x => x.p[3] === 2 && x.p[0] === N.citi
 
 export async function suggest(text) {
   await load();
-  const cross = text.split(/\s*(?:&|\/|\band\b|\bat\b|@)\s*/i).filter(Boolean);
+  const cross = nick(text) ? [] : text.split(/\s*(?:&|\/|\band\b|\bat\b|@)\s*/i).filter(Boolean);
   if (cross.length === 2) { const c = await crossing(cross); if (c.length) return c; }
   const only = text.trim().match(/^\d{5}$/)?.[0]; if (only && N.zips[only]) return [{ kind: 'place', name: only, sub: 'Zip code', at: N.zips[only], big: 1 }];
   const q = parts(text); if (!q.t.length) return [];
@@ -95,7 +96,7 @@ async function numbers({ t, all, num, zip, city }) {
   return (real.length ? [...real.slice(0, 5), ...same.slice(0, 2)].sort((a, b) => b.v - a.v) : out).slice(0, 6).map(x => ({ kind: 'house', name: `${x.b[0]} ${x.r.n}`, sub: (x.off ? `Closest to ${num}, ` : '') + cityName(x.r.c), at: [x.b[1], x.b[2]], num, exact: !x.off }));
 }
 function names({ t, all, zip, city }, text) {
-  const spoken = tokens(text), known = KNOWN[spoken.join(' ')] || KNOWN[text.trim().toLowerCase()];
+  const spoken = tokens(text), known = nick(text);
   let st = streets(t); if (city !== null && st.some(r => r.c === city)) st = st.filter(r => r.c === city); else if (all.length !== t.length) st = streets(all);
   if (zip) { const z = N.zips[zip]; st = st.slice(0, 40).sort((a, b) => km(a.x, a.y, ...z) - km(b.x, b.y, ...z)); }
   const out = st.slice(0, 7).map(r => ({ kind: 'street', name: r.n, sub: cityName(r.c), r }));

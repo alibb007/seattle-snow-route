@@ -18,8 +18,11 @@ jobs:
         run: |
           git config user.name "snow route saver"
           git config user.email "actions@users.noreply.github.com"
-          if git fetch origin saves --depth 1; then git worktree add saves FETCH_HEAD; git -C saves switch -C saves
-          else git worktree add --detach saves; git -C saves switch --orphan saves; fi
+          # A new, empty branch only when GitHub answers that there is none. Any other trouble stops here, so nothing saved is overwritten
+          there=0; git ls-remote --exit-code --heads origin saves || there=$?
+          if [ $there -eq 0 ]; then git fetch origin saves --depth 1; git worktree add saves FETCH_HEAD; git -C saves switch -C saves
+          elif [ $there -eq 2 ]; then git worktree add --detach saves; git -C saves switch --orphan saves
+          else echo "GitHub did not answer, so nothing is saved this time"; exit 1; fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
