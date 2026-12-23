@@ -171,7 +171,7 @@ summary { cursor: pointer; padding: 13px 0 10px; min-height: 44px; font-weight: 
 #time.now p { font-size: 15px; margin-top: 4px; }
 #time.now p button, #credit button { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; min-height: 32px; }
 progress { width: 100%; accent-color: var(--focus); }
-#credit { grid-column: 1 / -1; justify-self: end; font-size: 13px; background: var(--panel); border-radius: 8px; padding: 0 10px; min-height: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
+#credit { grid-column: 1 / -1; justify-self: end; font-size: 13px; background: var(--panel); border-radius: 8px; padding: 0 10px; line-height: 24px; padding-block: 5px 3px; }
 #credit button { min-height: 44px; margin: -6px 0; } #credit a { padding: 14px 0; margin: -14px 0; }
 #panel { position: fixed; z-index: 6; right: 16px; top: 16px; bottom: 16px; width: min(440px, calc(100vw - 32px)); overflow: auto; overscroll-behavior: contain; padding: 18px; scrollbar-width: thin; }
 #panel h2 { font-size: 28px; padding-top: 3px; }

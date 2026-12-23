@@ -30,4 +30,4 @@ Python 3.12 with numpy, scipy, shapely, pyproj, rasterio and pillow. Node 18 or 
 
 ## The saver
 
-`workflow/save-feeds.yml` reads the public feeds every 15 minutes and keeps them on the branch named `saves`, which the Storm and Now buttons read. The address is in `site/config.json`. GitHub may start a scheduled job late, and pauses it after 60 days with no activity in a public repository.
+`workflow/save-feeds.yml` reads the public feeds every 15 minutes and keeps them on the branch named `saves`, which the page reads. The address is in `site/config.json`. GitHub may start a scheduled job late, and pauses it after 60 days with no activity in a public repository.
