@@ -25,10 +25,6 @@ jobs:
           python-version: '3.12'
       - name: Read the feeds
         run: python tools/snapshot.py saves
-        env:
-          X_BEARER: ${{ secrets.X_BEARER }}
-          REDDIT_ID: ${{ secrets.REDDIT_ID }}
-          REDDIT_SECRET: ${{ secrets.REDDIT_SECRET }}
       - name: Keep them, one commit a day
         run: |
           cd saves && git add -A

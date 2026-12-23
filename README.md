@@ -20,7 +20,7 @@ I built it during the December 2026 storm, when State Patrol counted 204 crashes
 | **Live cameras** | 1,076 traffic cameras, 142 of them live video, played in order along your route |
 | **3D map** | Steepness of 163,125 street blocks on real terrain |
 | **Storm replay** | The December 2026 storm told in steps, from public records and local news |
-| **Insights** | What six years of crash records say about hills, hours and plow routes |
+| **Insights** | Six years of crash records by hill, hour and plow route, plus what the storm did to flights and power |
 
 ![The storm replay on the map of King County](docs/storm.jpg)
 
