@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { esc } from './net.js';
 import { km } from './snow.js';
 import { isLive, live } from './live.js';
+const BY = ['the City of Seattle', 'WSDOT', 'King County', 'the City of Redmond', 'the City of Kirkland', 'the City of Bellevue'];   // the state asks for these words
 const NEAR = .12, GAP = .25, MOST = 14, X = 75.2, Y = 111.2;   // km
 export const fresh = u => `${u}${u.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 60000)}`;
 // Seattle sends a small sign when a camera is down
@@ -46,7 +47,7 @@ export function mount(el, l, coords, { calm, note, move, say }) {
       old.forEach(o => { if (o === im) return; o.getAnimations().forEach(a => a.pause()); o.animate([{ transform: getComputedStyle(o).transform, opacity: 1, filter: 'blur(0)' }, { transform: `scale(${back ? .7 : 2.1})`, opacity: 0, filter: 'blur(9px)' }], { duration: ms, easing: 'cubic-bezier(.55,0,.8,.5)', fill: 'forwards' }).finished.then(() => o.remove(), () => {}); });
       im.animate([{ transform: `scale(${back ? 1.35 : .8})`, filter: 'blur(5px)' }, { transform: 'scale(1)', filter: 'blur(0)', offset: ms / (HOLD + 1600), easing: 'linear' }, { transform: 'scale(1.09)', filter: 'blur(0)' }], { duration: HOLD + 1600, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
     } else old.forEach(o => o !== im && o.remove());
-    $('.dv-sign b').textContent = c.name; $('.dv-sign span').textContent = `${isLive(c.url) ? 'Live video, ' : ''}${(c.km / 1.609).toFixed(1)} mi from the start`; $('.dv-sign').classList.add('on');
+    $('.dv-sign b').textContent = c.name; $('.dv-sign span').textContent = `${isLive(c.url) ? 'Live video, ' : ''}${(c.km / 1.609).toFixed(1)} mi from the start`; $('.dv-sign').classList.add('on'); $('.fine').textContent = `Camera image provided by ${BY[c.owner]}. ${note}`;
     el.querySelectorAll('[data-cam]').forEach((b, k) => { b.classList.toggle('past', k < n); k === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); }); button();
     return true;
   }

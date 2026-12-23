@@ -24,7 +24,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | National Weather Service | Warnings, hourly forecast | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
 | NOAA National Snowfall Analysis | Snow in the mountains, and how it built up every 6 hours | "may be used without charge for any lawful purpose" | [maps](https://www.nohrsc.noaa.gov/snowfall_v2/) |
 | US Geological Survey | Heights | "considered to be in the U.S. Public Domain" | [credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) |
-| Washington State DOT | Camera pictures | "Copyright WSDOT © 2026"; no sentence found about showing the pictures | [traffic services](https://wsdot.wa.gov/traffic/api/) |
+| Washington State DOT | Camera pictures | "Third-party applications, websites, and other information services are granted permission to display data obtained from WSDOT's publicly available camera image feeds". The page must show "Camera image provided by WSDOT" and may not suggest the state backs it | [use of travel information](https://wsdot.wa.gov/about/policies/use-travel-information) |
 | Washington State DOT, road alerts | Trees down, crashes, closures on state roads | No terms found | [service](https://data.wsdot.wa.gov/arcgis/rest/services/TravelInformation/TravelInfoRoadAlerts/FeatureServer) |
 | Local news feeds | Title, time and link of eight sites' winter stories | Each site keeps its own rights | listed in `tools/snapshot.py` |
 | Mastodon | A count of public posts | Public timeline, read without an account | [timelines](https://docs.joinmastodon.org/methods/timelines/) |
@@ -34,7 +34,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 
 - **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (`"off": ["kir"]` in `site/config.json`).
 - **Bellevue and King County:** fine for a free page with no sales. No adverts and no paid version without their written yes.
-- **WSDOT, Redmond, Burien:** no sentence that allows or forbids. A short e-mail to each would settle it.
+- **Redmond, Burien, Bellevue cameras:** no sentence that allows or forbids. A short e-mail to each would settle it.
 
 ## Tried, not used
 
