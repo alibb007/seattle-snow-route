@@ -1,0 +1,86 @@
+// From and To. The road network sits in one file and the search runs here, so nobody is told where you are going.
+import { unzip } from './net.js';
+import { km, snowAt } from './snow.js';
+export const NO = 127;   // steepness not worked out: a bridge, a freeway cut, or too short
+const TYPES = { i4: Int32Array, u4: Uint32Array, i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array };
+let R = null, wait = null;
+export const ready = () => !!R;
+export function read(buf) {
+  const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), G = { names: h.names }; let o = 4 + n;
+  for (const [k, t, c] of h.arrays) { G[k] = new TYPES[t](buf, o, c); const b = c * TYPES[t].BYTES_PER_ELEMENT; o += b + (-b & 3); }
+  const N = G.nx.length, E = G.a.length, deg = new Uint32Array(N + 1);
+  for (let e = 0; e < E; e++) { deg[G.a[e] + 1]++; deg[G.b[e] + 1]++; }
+  for (let i = 0; i < N; i++) deg[i + 1] += deg[i];
+  G.first = deg; G.next = new Uint32Array(2 * E); const at = deg.slice();
+  for (let e = 0; e < E; e++) { G.next[at[G.a[e]]++] = e; G.next[at[G.b[e]]++] = e; }
+  G.from = new Uint32Array(E + 1); for (let e = 0; e < E; e++) G.from[e + 1] = G.from[e] + 2 * G.n[e];
+  G.lon = i => G.nx[i] / 1e5 - 123; G.lat = i => G.ny[i] / 1e5 + 47;
+  return G;
+}
+export const load = () => wait ||= unzip('data/roads.bin').then(b => R = read(b)).catch(e => { wait = null; throw e; });
+export const line = (G, e, back) => { const o = [[G.lon(G.a[e]), G.lat(G.a[e])]]; for (let k = G.from[e], x = G.nx[G.a[e]], y = G.ny[G.a[e]]; k < G.from[e + 1]; k += 2) { x += G.shape[k]; y += G.shape[k + 1]; o.push([x / 1e5 - 123, y / 1e5 + 47]); } o.push([G.lon(G.b[e]), G.lat(G.b[e])]); return back ? o.reverse() : o; };
+// The closest corner of an ordinary street
+export function nearest(G, [lon, lat], block) {
+  let best = -1, d = Infinity;
+  if (block) for (let e = 0; e < G.a.length; e++) if (G.block[e] === block) return G.a[e];
+  for (let i = 0; i < G.nx.length; i++) {
+    const q = km(lon, lat, G.lon(i), G.lat(i)); if (q >= d) continue;
+    for (let k = G.first[i]; k < G.first[i + 1]; k++) if ((G.flag[G.next[k]] & 3) < 2 && G.mph[G.next[k]] > 10) { best = i; d = q; break; }
+  }
+  return best;
+}
+const seconds = (G, e) => G.len[e] / 10 / (G.mph[e] * .44704 * ((G.flag[e] & 3) > 1 ? 1 : .85));   // a little under the limit on streets
+// A search outward from the start, led toward the end. Going on a one-way street the wrong way is never tried.
+export function search(G, s, t, cost) {
+  const N = G.nx.length, best = new Float64Array(N).fill(Infinity), by = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = [], tx = G.lon(t), ty = G.lat(t);
+  const ahead = i => km(G.lon(i), G.lat(i), tx, ty) * 1000 / 31.3 * .98;   // 70 mph in a straight line can not be beaten
+  const push = (f, i) => { let k = heap.length; heap.push([f, i]); while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= f) break; heap[k] = heap[p]; k = p; } heap[k] = [f, i]; };
+  const pop = () => { const top = heap[0], x = heap.pop(); if (heap.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= x[0]) break; heap[k] = heap[c]; k = c; } heap[k] = x; } return top; };
+  best[s] = 0; push(ahead(s), s);
+  while (heap.length) {
+    const i = pop()[1]; if (done[i]) continue; done[i] = 1; if (i === t) break;
+    const wait = G.first[i + 1] - G.first[i] > 2 ? 4 : 0;      // a corner takes a few seconds
+    for (let k = G.first[i]; k < G.first[i + 1]; k++) {
+      const e = G.next[k], back = G.b[e] === i; if (back && G.flag[e] & 4) continue;
+      const j = back ? G.a[e] : G.b[e]; if (done[j]) continue;
+      const c = best[i] + cost(e, back) + ((G.flag[e] & 3) < 2 ? wait : 0);
+      if (c < best[j]) { best[j] = c; by[j] = e; push(c + ahead(j), j); }
+    }
+  }
+  if (!done[t]) return null;
+  const path = []; for (let i = t; i !== s;) { const e = by[i], back = G.a[e] === i; path.push([e, back]); i = back ? G.b[e] : G.a[e]; }
+  return path.reverse();
+}
+const inches = (G, snow, e) => { if (!snow) return null; const a = G.a[e], b = G.b[e]; return snowAt(snow, (G.lon(a) + G.lon(b)) / 2, (G.lat(a) + G.lat(b)) / 2, (G.nz[a] + G.nz[b]) / 2).inches; };
+// How much longer a steep piece counts in the gentler route. Nothing under 4%, then growing with the square; more with snow. The same for every car: it used to loosen for
+// winter tires, and then the "gentler" way of a better car had steeper hills. Always using the strictest weight cost no time on 120 trips.
+export function extra(slope, deep) {
+  const s = Math.abs(slope); if (slope === NO || s <= 4) return 0;
+  return 1.95 * ((s - 4) / 6) ** 2 * (deep == null ? 1 : .6 + Math.min(deep, 6) / 3);
+}
+export function describe(G, path, snow, spots) {
+  const o = { path, steps: [], coords: [], m: 0, sec: 0, steep: 0, steepM: 0, worst: null, deep: null, plowM: 0, streetM: 0, fileM: 0, seaM: 0, crashes: 0, spots: [], unknownM: 0, blocks: new Set(), via: [] }, len = new Map();
+  let start = path.length ? (path[0][1] ? G.b : G.a)[path[0][0]] : 0; o.profile = [[0, G.nz[start]]];
+  path.forEach(([e, back], n) => {
+    const d = G.len[e] / 10, s = G.slope[e] === NO ? null : back ? -G.slope[e] : G.slope[e], to = back ? G.a[e] : G.b[e], c = line(G, e, back), inch = inches(G, snow, e), kind = G.flag[e] & 3;
+    o.steps.push({ s, d, at: o.m, c, inch, name: G.names[G.name[e]], block: G.block[e], z: G.nz[to] }); o.coords.push(...(n ? c.slice(1) : c));
+    if (s === null) o.unknownM += d; else { if (Math.abs(s) >= 10) o.steepM += d; if (Math.abs(s) > o.steep || o.worst === null) { o.steep = Math.abs(s); o.worst = n; } }
+    if (kind < 2 && G.block[e]) { o.streetM += d; if (G.flag[e] & 16) o.fileM += d; if (G.flag[e] & 32) o.seaM += d; if (G.flag[e] & 8) o.plowM += d; }
+    if (inch != null) o.deep = Math.max(o.deep ?? 0, inch); if (G.block[e]) o.blocks.add(G.block[e]);
+    o.m += d; o.sec += seconds(G, e) + (n && kind < 2 && G.first[(back ? G.b : G.a)[e] + 1] - G.first[(back ? G.b : G.a)[e]] > 2 ? 4 : 0); o.profile.push([o.m, G.nz[to]]);
+    const nm = G.names[G.name[e]].replace(/ (Fwy|Expy)$/, ''); if (nm && !/Ramp|Unnamed/.test(nm)) len.set(nm, (len.get(nm) || 0) + d);
+  });
+  o.via = [...len].sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  if (spots) for (const p of spots) if (p[5].some(b => o.blocks.has(b))) { o.crashes += p[2]; o.spots.push(p); }
+  return o;
+}
+export async function plan(from, to, { snow, spots } = {}) {
+  const G = R || await load(), s = nearest(G, from.at, from.id), t = nearest(G, to.at, to.id);
+  if (s === t) return { same: true };
+  if (G.part[s] !== G.part[t]) return { apart: true };
+  const quick = search(G, s, t, e => seconds(G, e)); if (!quick) return { apart: true };
+  const deep = new Map(), snowOn = e => { if (!deep.has(e)) deep.set(e, inches(G, snow, e)); return deep.get(e); };
+  const easy = search(G, s, t, (e, back) => { const sl = G.slope[e] === NO ? NO : back ? -G.slope[e] : G.slope[e]; return seconds(G, e) * (1 + (Math.abs(sl) > 4 && sl !== NO ? extra(sl, snowOn(e)) : 0)); });
+  const same = quick.length === easy.length && quick.every((x, i) => x[0] === easy[i][0]);
+  return { quick: describe(G, quick, snow, spots), easy: describe(G, easy, snow, spots), one: same };
+}

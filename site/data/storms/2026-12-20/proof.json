@@ -1,0 +1,341 @@
+{
+ "steep": {
+  "snow": [
+   29,
+   69
+  ],
+  "other": [
+   337,
+   1182
+  ],
+  "odds": 1.82,
+  "p": 0.02,
+  "p_vs_blocks": 0.31
+ },
+ "steep_snowy": {
+  "snow": [
+   25,
+   69
+  ],
+  "other": [
+   139,
+   1182
+  ],
+  "odds": 4.26,
+  "p": 3.9e-07,
+  "p_vs_blocks": 7.2e-06
+ },
+ "all_blocks": {
+  "steep": [
+   8565,
+   23876
+  ],
+  "steep_snowy": [
+   3480,
+   23876
+  ],
+  "snowy": [
+   11220,
+   23876
+  ]
+ },
+ "snowy": {
+  "snow": [
+   58,
+   69
+  ],
+  "other": [
+   589,
+   1182
+  ],
+  "odds": 5.31,
+  "p": 1.6e-08,
+  "p_vs_blocks": 2.5e-10
+ },
+ "inches": {
+  "snow": 2.6,
+  "other": 1.8,
+  "blocks": 1.7,
+  "p": 2.4e-08
+ },
+ "other_settings": [
+  {
+   "metres": 50,
+   "percent": 8,
+   "snow": [
+    27,
+    69
+   ],
+   "other": [
+    304,
+    1148
+   ],
+   "odds": 1.78,
+   "p": 0.026
+  },
+  {
+   "metres": 50,
+   "percent": 10,
+   "snow": [
+    17,
+    69
+   ],
+   "other": [
+    193,
+    1148
+   ],
+   "odds": 1.62,
+   "p": 0.1
+  },
+  {
+   "metres": 50,
+   "percent": 12,
+   "snow": [
+    13,
+    69
+   ],
+   "other": [
+    124,
+    1148
+   ],
+   "odds": 1.92,
+   "p": 0.049
+  },
+  {
+   "metres": 100,
+   "percent": 8,
+   "snow": [
+    41,
+    69
+   ],
+   "other": [
+    531,
+    1182
+   ],
+   "odds": 1.8,
+   "p": 0.025
+  },
+  {
+   "metres": 100,
+   "percent": 10,
+   "snow": [
+    29,
+    69
+   ],
+   "other": [
+    337,
+    1182
+   ],
+   "odds": 1.82,
+   "p": 0.02
+  },
+  {
+   "metres": 100,
+   "percent": 12,
+   "snow": [
+    19,
+    69
+   ],
+   "other": [
+    225,
+    1182
+   ],
+   "odds": 1.62,
+   "p": 0.087
+  },
+  {
+   "metres": 150,
+   "percent": 8,
+   "snow": [
+    52,
+    69
+   ],
+   "other": [
+    719,
+    1185
+   ],
+   "odds": 1.98,
+   "p": 0.015
+  },
+  {
+   "metres": 150,
+   "percent": 10,
+   "snow": [
+    36,
+    69
+   ],
+   "other": [
+    498,
+    1185
+   ],
+   "odds": 1.5,
+   "p": 0.1
+  },
+  {
+   "metres": 150,
+   "percent": 12,
+   "snow": [
+    25,
+    69
+   ],
+   "other": [
+    325,
+    1185
+   ],
+   "odds": 1.5,
+   "p": 0.13
+  }
+ ],
+ "closures": {
+  "n": 17,
+  "of": 18,
+  "steep": 2,
+  "usual": 10,
+  "list": [
+   {
+    "name": "NE Union Hill Rd & NE 196th to 204th Pl NE",
+    "steepest": 10,
+    "est": 2.4
+   },
+   {
+    "name": "NE Novelty Hill Rd between Cedar Park Cres NE and 208th Ave NE",
+    "steepest": 8,
+    "est": 4.4
+   },
+   {
+    "name": "SE High Point Way north of 277th Way SE to the I-90 entry",
+    "steepest": 5,
+    "est": 5.7
+   },
+   {
+    "name": "SE 224th St between 148th Ave SE & 152nd Ave SE",
+    "steepest": 8,
+    "est": 4.7
+   },
+   {
+    "name": "Avondale Rd NE from NE 140th St to NE 133rd St",
+    "steepest": 5,
+    "est": 2.0
+   },
+   {
+    "name": "Fay Rd NE & NE Big Rock Rd",
+    "steepest": 9,
+    "est": 4.1
+   },
+   {
+    "name": "S 277th St between S Star Lake Rd & Military Rd S",
+    "steepest": 11,
+    "est": 2.5
+   },
+   {
+    "name": "SE Auburn Black Diamond Rd between148th Way SE & SE Lake Holm Rd",
+    "steepest": 4,
+    "est": 1.0
+   },
+   {
+    "name": "Preston Fall City Rd SE & SE 85th Pl",
+    "steepest": 4,
+    "est": 4.6
+   },
+   {
+    "name": "SE May Valley Rd between SE 112th St & 175th Ave SE",
+    "steepest": 2,
+    "est": 4.1
+   },
+   {
+    "name": "NE Big Rock Rd NE between Batten Rd NE & 28440 NE Big Rock Rd",
+    "steepest": 3,
+    "est": 4.6
+   },
+   {
+    "name": "Ames Lake Rd between W Snoqualmie Valley Rd NE & NE Union Hill Rd",
+    "steepest": 6,
+    "est": 2.8
+   },
+   {
+    "name": "Preston Fall City Rd & 328th Way SE",
+    "steepest": 1,
+    "est": 2.7
+   },
+   {
+    "name": "Lake Alice Road Near House 5610",
+    "steepest": 5,
+    "est": 4.3
+   },
+   {
+    "name": "SE Issaquah-Fall City Rd B/T 308th Ave SE and 316th Ave SE",
+    "steepest": 6,
+    "est": 3.2
+   },
+   {
+    "name": "216th Ave NE and NE 146th Pl",
+    "steepest": null,
+    "est": null
+   },
+   {
+    "name": "Preston Fall City Rd SE B/T 328th Ave SE and house # 8425",
+    "steepest": 5,
+    "est": 3.7
+   },
+   {
+    "name": "SE 47th St B/T Preston Fall City Rd SE and Cemetary Road",
+    "steepest": 7,
+    "est": 2.5
+   }
+  ]
+ },
+ "named": [
+  {
+   "name": "Highland Park Way SW hill",
+   "steepest": 11,
+   "block": "Highland Park Way SW, West Marginal Way SW to SW Othello St",
+   "est": 1.4,
+   "note": "Closed 20 Dec, trees down",
+   "id": 7171,
+   "at": [
+    -122.34609,
+    47.53925
+   ],
+   "url": "https://westseattleblog.com/2026/12/west-seattle-westher-snow-and-sleet/"
+  },
+  {
+   "name": "SW Barton St, up to Delridge",
+   "steepest": 16,
+   "block": "SW Barton St, 23rd Ave SW to 24th E Ave SW",
+   "est": 3.0,
+   "note": "Buses stuck 20 Dec",
+   "id": 15101,
+   "at": [
+    -122.3629,
+    47.52103
+   ],
+   "url": "https://westseattleblog.com/2026/12/west-seattle-westher-snow-and-sleet/"
+  },
+  {
+   "name": "SW Henderson St at 25th",
+   "steepest": 8,
+   "block": "SW Henderson St, 24th Ave SW to 25th Ave SW",
+   "est": 2.7,
+   "note": "Buses stuck 20 Dec",
+   "id": 15411,
+   "at": [
+    -122.36386,
+    47.52285
+   ],
+   "url": "https://westseattleblog.com/2026/12/west-seattle-westher-snow-and-sleet/"
+  },
+  {
+   "name": "SW Hanford St, California to 42nd",
+   "steepest": 8,
+   "block": "SW Hanford St, 42nd Ave SW to California Ave SW",
+   "est": 3.0,
+   "note": "Blocked 20 Dec, tree and pole down",
+   "id": 15390,
+   "at": [
+    -122.38621,
+    47.57562
+   ],
+   "url": "https://westseattleblog.com/2026/12/west-seattle-westher-snow-and-sleet/"
+  }
+ ]
+}

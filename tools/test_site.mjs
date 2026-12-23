@@ -1,0 +1,79 @@
+// node tools/test_site.mjs      Checks the page's sums, files and words. No network, no browser.
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), site = path.join(root, 'site'); process.chdir(site);
+const J = f => JSON.parse(fs.readFileSync(f, 'utf8')); let bad = 0;
+const ok = (name, pass, more = '') => { console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${more ? '  ' + more : ''}`); if (!pass) bad++; };
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+globalThis.fetch = async u => ({ ok: true, json: async () => J(u) });
+
+// 1. snow: the page and Python give the same answer
+const { snowAt, fit } = await import(path.join(site, 'js/snow.js'));
+const pts = Array.from({ length: 300 }, (_, i) => [-122.45 + (i * 37 % 100) / 120, 47.2 + (i * 53 % 100) / 170, (i * 71 % 1700)]);
+for (const s of J('data/storms/list.json')) {
+  const m = J(`data/storms/${s.id}/snow.json`);
+  const py = `import sys,json;sys.path.insert(0,${JSON.stringify(path.join(root, 'tools'))});import numpy as np,snow;m=json.load(open('data/storms/${s.id}/snow.json'));r=np.array([[x['lon'],x['lat'],x['in'],x['ft']] for x in m['reports']],float);p=np.array(json.loads(sys.stdin.read()));e=snow.estimate(p[:,0],p[:,1],p[:,2],r,(m['a'],m['b']));print(json.dumps({'e':[None if v!=v else float(v) for v in e],'c':[float(v) for v in snow.fit(r)]}))`;
+  try {
+    const o = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], { input: JSON.stringify(pts) })), js = pts.map(p => snowAt(m, ...p).inches);
+    const worst = Math.max(...o.e.map((v, i) => v === null || js[i] === null ? (v === js[i] ? 0 : 9) : Math.abs(v - js[i]))), c = fit(m.reports);
+    ok(`snow sums agree with Python, storm ${s.id}`, worst < 1e-6 && Math.abs(c.a - o.c[0]) + Math.abs(c.b - o.c[1]) < 1e-6, `worst difference ${worst.toExponential(1)} in over ${pts.length} places, ${js.filter(v => v === null).length} with no estimate`);
+  } catch (e) { ok('snow sums agree with Python (needs numpy, set PYTHON=)', false, String(e.message).slice(0, 120)); }
+}
+// 2. time: Seattle time, both ways, summer and winter
+const T = await import(path.join(site, 'js/time.js'));
+ok('times', T.stamp(1797867000).replace(/\u00a0/g, ' ') === '21 Dec, 7:30 AM' && T.fromLocal('2026-12-21T07:30:00.000') === 1797867000 && T.fromLocal('2026-07-01T12:00:00') === Date.parse('2026-07-01T19:00:00Z') / 1000, T.stamp(1797867000));
+// 3. files: every tile in the list exists, no copies, no big file, block numbers agree
+const files = walk('.'), tiles = J('data/tiles/have.json'), size = f => fs.statSync(f).size;
+ok('tile list = tile files', tiles.length === files.filter(f => /tiles.*\.bin$/.test(f)).length && tiles.every(t => fs.existsSync(`data/tiles/${t}.bin`)), tiles.length + ' tiles');
+ok('no "name 2.ext" copies', !files.some(f => / \d+\./.test(f)));
+ok('sizes', files.every(f => size(f) < (f.endsWith('roads.bin') ? 4.5e6 : 1.2e6)), `${(files.reduce((a, f) => a + size(f), 0) / 1e6).toFixed(1)} MB in ${files.length} files, biggest ${files.sort((a, b) => size(b) - size(a))[0]}`);
+const text = zlib.gunzipSync(fs.readFileSync(`data/tiles/${tiles.find(t => t.startsWith('12/656/'))}.bin`)).toString('latin1'); ok('tiles unzip and hold streets', text.includes('blocks'));
+const ids = new Set(); for (const f of files.filter(f => /search\/s_/.test(f))) for (const v of Object.values(J(f))) for (const b of v) ids.add(b[3]);
+const total = J('data/build.json').blocks; for (const s of J('data/storms/list.json')) { const p = J(`data/storms/${s.id}/plows.json`); ok(`plow records point at real blocks, storm ${s.id}`, Object.values(p).flat().every(r => r[0] >= 1 && r[0] <= total)); }
+ok('search blocks', [...ids].every(i => i >= 1 && i <= total), ids.size + ' of ' + total);
+// 4. search finds what people type
+const S = await import(path.join(site, 'js/search.js'));
+for (const [q, want] of [['2400 sw barton st', 'SW Barton St'], ['35th and holden', '35th Ave SW and SW Holden St'], ['Queen Anne Avenue North', 'Queen Anne Ave N'], ['16700 ne 80th st redmond', 'NE 80th St'], ['ballard', 'Ballard'], ['Highland park way', 'Highland Park Way SW'], ['4000 ne 45th st, seattle, wa 98105', 'NE 45th St'], ['kent', 'Kent'], ['kent kangley rd', 'Kent-Kangley Rd'], ['148th ave ne, bellevue', '148th Ave NE'], ['seattle', 'Seattle'], ['1st ave s seattle', '1st Ave S']]) {
+  const h = await S.suggest(q); ok(`search "${q}"`, h.slice(0, 3).some(x => x.name.includes(want)), h.slice(0, 3).map(x => `${x.name} (${x.sub})`).join(' | '));
+}
+ok('search with nothing to find', (await S.suggest('zzqx blorp')).length === 0);
+// 4b. routes: one-way streets, no wrong joins, the numbers equal the map's
+const Rt = await import(path.join(site, 'js/route.js')), raw = zlib.gunzipSync(fs.readFileSync('data/roads.bin')), G = Rt.read(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+globalThis.fetch = async u => u.endsWith('.bin') ? { ok: true, body: new Blob([fs.readFileSync(u)]).stream() } : { ok: true, json: async () => J(u) };
+const place = async q => { const h = (await S.suggest(q))[0]; return { ...(await S.find(h)), name: h.name }; }, snowy = J('data/storms/list.json')[0].id, opt = { snow: J(`data/storms/${snowy}/snow.json`), spots: J('data/crashes.json').spots };
+const trips = [['400 broad st seattle', 'ballard'], ['queen anne ave n and w galer st', 'downtown seattle'], ['ballard', '15670 ne 85th st redmond'], ['west seattle', 'capitol hill'], ['north bend', 'seattle'], ['kent', 'enumclaw'], ['sea-tac airport', 'university of washington'], ['highland park way sw', 'west seattle']];
+let wrong = 0, gaps = 0, worse = 0, slow = 0, off = 0; const told = [];
+for (const [a, b] of trips) {
+  const t0 = performance.now(), p = await Rt.plan(await place(a), await place(b), opt); slow = Math.max(slow, performance.now() - t0);
+  for (const k of ['quick', 'easy']) { const R = p[k]; let at = null;
+    for (const [e, back] of R.path) { if (back && G.flag[e] & 4) wrong++; const s = back ? G.b[e] : G.a[e]; if (at !== null && at !== s) gaps++; at = back ? G.a[e] : G.b[e]; }
+    off = Math.max(off, Math.abs(R.steps.reduce((x, s) => x + s.d, 0) - R.m)); }
+  const pain = R => R.steps.reduce((x, s) => x + (s.s === null ? 0 : s.d * Rt.extra(s.s, s.inch)), 0); if (pain(p.easy) > pain(p.quick) + 1e-6 || p.easy.sec < p.quick.sec - 30) worse++;
+  told.push(`${a} to ${b} ${(p.quick.m / 1609.344).toFixed(1)} mi ${Math.round(p.quick.sec / 60)} min, ${p.quick.steep}% or ${p.easy.steep}%`);
+}
+ok('routes: never the wrong way on a one-way street, no gaps', !wrong && !gaps && off < 1, `${trips.length * 6} routes, slowest search ${slow.toFixed(0)} ms`);
+ok('routes: the gentler one has less steepness and the quickest is quicker', !worse, told.join(' | '));
+{ const { rate } = await import(path.join(site, 'js/level.js')), q = await place('capitol hill'), d = await place('queen anne'), p = await Rt.plan(q, d, opt); ok('routes: the gentler way never has a higher slip level', rate(p.easy).n <= rate(p.quick).n && rate(p.easy).n < 2, `${p.easy.steep}% against ${p.quick.steep}%`); }
+{ const by = {}; for (const f of ['s_qu', 's_ga', 's_pi', 's_1s', 's_8t']) for (const v of Object.values(J(`data/search/${f}.json`))) for (const b of v) by[b[3]] = b; let n = 0, far = 0; const h = x => x * Math.PI / 180; for (let e = 0; e < G.a.length; e++) { const b = by[G.block[e]]; if (!b) continue; n++; const m = Rt.line(G, e)[0], d = Math.hypot((m[0] - b[1]) * 75.2, (m[1] - b[2]) * 111.2); if (d > .45) far++; } ok('routes: each piece is tied to a block right beside it', n > 1000 && far / n < .002, `${far} of ${n} over 450 m`); }
+{ const far = (await Rt.plan(await place('kent'), await place('enumclaw'), opt)).quick, sea = (await Rt.plan(await place('ballard'), await place('west seattle'), opt)).quick; ok('routes: no Seattle street means no crash count, no file means no plow share', far.seaM === 0 && far.fileM < far.streetM && sea.seaM > .95 * sea.streetM && sea.fileM >= sea.plowM, `Kent to Enumclaw: ${Math.round((far.streetM - far.fileM) / 1609)} mi of ${Math.round(far.streetM / 1609)} with no route file`); }
+ok('routes: Vashon needs a ferry', (await Rt.plan(await place('vashon'), await place('downtown seattle'), opt)).apart === true);
+{ const { rate } = await import(path.join(site, 'js/level.js')), one = (s, inch) => ({ steps: [{ s, inch, d: 100, name: 'A St' }], m: 100, unknownM: s === null ? 100 : 0, deep: inch }), n = (s, i, shut) => rate(one(s, i), shut).n;
+  ok('slip level: the bands', [[15, 0, 2], [-15, null, 2], [10, 2, 2], [14, 1.9, 1], [5, 2, 1], [9, 1, 0], [0, 4, 1], [0, 0, 0], [null, 0, 0]].every(([s, i, w]) => n(s, i) === w) && n(0, 0, 1) === 2);
+  ok('slip level: what is not known is said', /not known/.test(rate(one(3, null)).why) && /not known/.test(rate(one(12, null)).why) && /no steepness/.test(rate(one(null, 0)).why) && /can hold ice/.test(rate(one(2, 0)).why)); }
+{ const s = fs.readFileSync(path.join(site, 'js/map.js'), 'utf8'); ok('hills view: no zoom without streets', (s.match(/'blocks', \{ minzoom: S\.tilt \? 10 : 12/g) || []).length === 3 && !/'blocks', \{ minzoom: 12/.test(s) && /S\.tilt \? \{\} : \{ maxzoom: 12 \}/.test(s)); }
+{ const r = J('data/record.json'), h = r.hours, city = r.warnings.find(w => w.where.startsWith('Seattle')); ok('storm record: hours in order, warning before the first request', h.every((x, i) => x.length === 7 && (!i || x[0] > h[i - 1][0])) && city.out < h.find(x => x[1])[0] && r.live > h[0][0], `${h.length} hours, ${r.warnings.length} warnings`); }
+{ const c = J('data/crashes.json'), b = c.bins, sum = c.spots.reduce((a, p) => a + p[2], 0); ok('crash file adds up', sum === c.slick && Object.values(b).reduce((a, x) => a + x.slick, 0) === c.slick && Math.abs(b['15 or more'].slick / b['15 or more'].dry / (b['under 5'].slick / b['under 5'].dry) - b['15 or more'].ratio) < .01, `${sum} crashes at ${c.spots.length} places`); }
+// 5. words the page must never say about a street, or show at all
+const words = files.filter(f => /^(js|css)\/|^index\.html|^config/.test(f)).map(f => [f, fs.readFileSync(f, 'utf8').replace(/https?:\/\/[^\s'"`)]+/g, '').replace(/ActualOpenDate|SIL Open Font|preventDefault/g, '')]);
+const said = f => (f.match(/(>[^<>{}$`]+<)|('[^'\n]*')|("[^"\n]*")|(`[^`]*`)/g) || []).join('\n').replace(/\$\{[^}]*\}/g, ' ');
+for (const w of ['safe', 'safer', 'safest', 'unsafe', 'dangerous', 'risky', 'recommended', 'unplowed', 'open', 'clear', 'passable', 'drivable']) { const hit = words.filter(([, t]) => new RegExp(`\\b${w}\\b`, 'i').test(said(t).replace(/aria-expanded[^\n]*|classList[^\n]*|'open'|\.open[^\n]*/g, ''))).map(x => x[0]); ok(`never says "${w}"`, !hit.length, hit.join(', ')); }
+ok('no emoji', !words.some(([, t]) => /\p{Extended_Pictographic}/u.test(t.replace(/[©®™↔↕]/g, ''))));
+const data = files.filter(f => /storms\//.test(f) && f.endsWith('.json')).map(f => fs.readFileSync(f, 'utf8')).join('\n'); ok('storm files: no banned word', !/\b(safe|unplowed|open|clear)\b/i.test(data));
+const everything = [...words.map(x => x[1]), data, ...['README.md', 'SOURCES.md', 'PRODUCT.md'].filter(f => fs.existsSync(path.join(root, f))).map(f => fs.readFileSync(path.join(root, f), 'utf8'))].join('\n');
+ok('no key, no e-mail', !/(api[_-]?key|bearer)\s*[=:]\s*['"][A-Za-z0-9]{12}|[\w.]+@[\w-]+\.(com|gov|org)/i.test(everything));
+// 6. colours: text on every surface of the page, both themes, 7 to 1 or better
+const css = fs.readFileSync('css/style.css', 'utf8'), lum = h => { const v = h.length === 4 ? [...h.slice(1)].map(c => c + c) : h.slice(1).match(/../g); const [r, g, b] = v.map(x => { x = parseInt(x, 16) / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; }, con = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+for (const [n, block] of [['light', css.match(/:root \{([^]*?)\n\}/)[1]], ['dark', css.match(/\n:root\[data-theme=dark\] \{([^]*?)\}/)[1]]]) {
+  const v = Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]+)/g)].map(m => [m[1], m[2]])), p = [['ink', 'panel'], ['ink', 'well'], ['ink2', 'panel'], ['ink2', 'well'], ['key-ink', 'key'], ['on-ink', 'on'], ['ink', 'on-soft']].map(([a, b]) => [con(v[a], v[b]), `${a} on ${b}`]).sort((a, b) => a[0] - b[0]);
+  ok(`contrast, ${n}`, p[0][0] >= 7, `lowest ${p[0][0].toFixed(1)} (${p[0][1]})`);
+}
+console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0);

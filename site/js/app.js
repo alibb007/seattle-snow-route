@@ -1,0 +1,291 @@
+import { icon } from './icons.js';
+import { once, esc } from './net.js';
+import * as feeds from './feeds.js';
+import * as time from './time.js';
+import * as search from './search.js';
+import * as card from './card.js';
+import * as panels from './panels.js';
+import { KINDS } from './people.js';
+import { km } from './snow.js';
+import { make, style, LOOK, STEPS } from './map.js';
+import * as roads from './route.js';
+import { empty, sum } from './car.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
+const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
+const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: true, people: true, cams: false, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
+const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Cameras', 'cam']];
+let story = false, before = null;
+let map, storms = [], which = null, shown = null, playing = 0, from = null;
+const say = t => { $('#say').textContent = ''; requestAnimationFrame(() => $('#say').textContent = t); $('#say').classList.toggle('on', !!t); clearTimeout(say.z); say.z = setTimeout(() => $('#say').classList.remove('on'), 5000); };
+const FC = features => ({ type: 'FeatureCollection', features });
+const pt = (at, properties) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: at } });
+
+$$('[data-i]').forEach(e => e.innerHTML = icon(e.dataset.i, 20));
+for (const [id, i] of [['zin', 'plus'], ['zout', 'minus'], ['me', 'me'], ['swap', 'swap'], ['tl-b', 'left'], ['tr-b', 'right'], ['north', 'north']]) $('#' + id).innerHTML = icon(i);
+
+const keep = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }, kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
+function draw() { map.setStyle(style(S), { diff: true }); }
+function chrome() {
+  $('#theme').innerHTML = icon(S.theme === 'dark' ? 'sun' : 'moon'); $('#theme').setAttribute('aria-label', S.theme === 'dark' ? 'Use light colours' : 'Use dark colours');
+  $('.when').innerHTML = [...storms.map(s => [s.id, s.name]), ['now', 'Now']].map(([id, n]) => `<button data-when="${id}" aria-pressed="${id === which}">${n}</button>`).join('');
+  const snow = !!S.data?.pic;
+  $('#layers').innerHTML = LAYERS.map(([k, n, i]) => `<button data-layer="${k}" aria-pressed="${S.layers[k] && (k !== 'snow' || snow)}" ${k === 'snow' && !snow ? 'disabled' : ''}>${icon(i)}<span>${n}</span></button>`).join('');
+  $('[data-tilt]').setAttribute('aria-pressed', S.tilt); legend();
+}
+function legend() {
+  const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
+  $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
+    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>Snow estimate, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 4 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
+    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes. Busy streets have more</span>` : ''}</div>` : '');
+}
+// ---- time in the storm
+const countAt = t => { const p = S.data.people; let a = 0, b = p.length; while (a < b) { const m = (a + b) >> 1; p[m].t <= t ? a = m + 1 : b = m; } return a; };
+const newest = D => { const a = D.seen.features.map(f => f.properties), b = a.filter(p => !p.about), t = Math.max(...(b.length ? b : a).map(p => p.t)); return (b.length ? time.stamp : time.hour)(t); };
+function timebar() {
+  const D = S.data, el = $('#time');
+  if (!D) { el.innerHTML = ''; return; }
+  if (D.live) {
+    const bad = Object.values(D.status).filter(s => s.n === null), al = D.alerts || [], sv = D.saved;
+    el.className = 'now';
+    el.innerHTML = `<div class="nowrow"><b>Last 24 hours, read ${time.clock(D.to)}</b><button id="again">Read again</button></div><ul>
+      <li>${icon('snow')}<span>${al.length ? al.map(a => esc(a.name)).join('. ') : D.status.nws.n === null ? 'Warnings did not answer' : 'No Weather Service warning in the county'}</span></li>
+      <li>${icon('plow')}<span>${D.seen.features.length ? `Last plow record ${newest(D)}` : 'No plow record'}</span></li>
+      <li>${icon('chat')}<span>${D.people.length} report${D.people.length === 1 ? '' : 's'}</span></li>
+      <li>${icon('wires')}<span>${D.scl.outages === null ? 'City Light did not answer' : `${D.scl.customers.toLocaleString('en-US')} without power (Seattle City Light)`}</span></li>
+      ${sv?.pse ? `<li>${icon('wires')}<span>${sv.pse.customers.toLocaleString('en-US')} without power (Puget Sound Energy, ${time.clock(sv.at)})</span></li>` : ''}
+      ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}</ul>
+      ${bad.length ? `<p>${bad.length} of ${Object.keys(D.status).length} feeds did not answer. <button data-panel="data">Which ones</button></p>` : ''}`;
+    $('#again').onclick = () => load('now');
+    return;
+  }
+  const H = 3600, n = Math.ceil((D.to - D.from) / H), b = Array(n).fill(0);
+  for (const r of D.people) { const i = Math.floor((r.t - D.from) / H); if (i >= 0 && i < n) b[i]++; }
+  const top = Math.max(...b, 1);
+  el.className = '';
+  el.innerHTML = `<button class="ib play" id="play" aria-label="Play the storm">${icon('play')}</button><div class="track"><p><b id="tl"></b><span id="tn"></span></p><svg viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${b.map((v, i) => v ? `<rect data-h="${i}" x="${i + .1}" y="${(20 - v / top * 20).toFixed(2)}" width=".8" height="${(v / top * 20).toFixed(2)}"/>` : '').join('')}</svg><input type="range" id="tr" min="${D.from}" max="${D.to}" step="900" aria-label="Time in the storm"></div>`;
+  $('#tr').value = S.t; $('#tr').oninput = e => { stop(); at(+e.target.value); }; $('#play').onclick = () => playing ? stop() : play();
+  label();
+}
+function label() {
+  const D = S.data; if (!D || D.live) return;
+  $('#tl').textContent = time.long(S.t); $('#tr').setAttribute('aria-valuetext', time.long(S.t));
+  const c = countAt(S.t); $('#tn').textContent = `${c} report${c === 1 ? '' : 's'}`;
+  $$('#time rect').forEach(r => r.classList.toggle('on', D.from + r.dataset.h * 3600 < S.t));
+}
+function at(t) {
+  S.t = Math.min(S.data.to, Math.max(S.data.from, t));
+  if (map.getLayer('people')) {
+    const up = ['<=', ['get', 't'], S.t];
+    map.setFilter('people', up); map.setFilter('seen', up); map.setFilter('fresh', ['all', up, ['>', ['get', 't'], S.t - 3600]]); map.setFilter('shut', ['all', up, ['>', ['get', 'end'], S.t]]);
+  }
+  label(); if (!playing) again();
+}
+function play() {
+  if (S.t >= S.data.to) at(S.data.from);
+  const step = (S.data.to - S.data.from) / (calm.matches ? 12 : 100);
+  playing = setInterval(() => { at(S.t + step); $('#tr').value = S.t; if (S.t >= S.data.to) stop(); }, calm.matches ? 1200 : 160);
+  $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Pause');
+}
+function stop() { if (!playing) return; clearInterval(playing); playing = 0; if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
+
+async function load(id) {
+  stop(); which = id; const mine = id;
+  document.body.classList.add('busy');
+  try {
+    let D;
+    if (id === 'now') { $('#time').className = 'now'; $('#time').innerHTML = '<div class="nowrow"><b>Reading the live feeds</b></div><progress max="1"></progress>'; chrome(); D = await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === mine) { p.max = m; p.value = n; } }); }
+    else D = await feeds.storm(storms.find(s => s.id === id));
+    if (which !== mine) return;
+    S.data = D; S.t = D.to; if (S.way) again(); S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}) })));
+    chrome(); draw(); timebar(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
+  } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The storm records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id); }
+  finally { if (which === mine) document.body.classList.remove('busy'); }
+}
+// ---- the card
+function show(html, focus) {
+  story = false;
+  const el = $('#card'); el.innerHTML = html; el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-card');
+  el.querySelectorAll('.cam img').forEach(i => i.onerror = () => nextCam(i)); if ($('#along')) along();
+  if (focus) el.querySelector('h2').focus({ preventScroll: true });
+}
+// A camera that does not answer: a saved copy if this page carries one, else the next camera, else a link to the picture
+async function nextCam(img) {
+  const f = img.closest('.cam'); if (!f) return;
+  if (window.savedCamera && !img.src.startsWith('blob:')) { const s = await window.savedCamera(f.dataset.url).catch(() => null); if (s) { img.src = s.url; const t = f.querySelector('span'); t.textContent = t.textContent.replace(/Camera at [^.]*\./, `Saved picture, ${time.stamp(s.t)}.`); return; } }
+  const [n, ...rest] = f.dataset.rest.split(',').filter(Boolean);
+  if (!n) { const a = Object.assign(document.createElement('p'), { className: 'noimg' }); a.innerHTML = `The camera did not answer. <a href="${esc(f.dataset.url)}" target="_blank" rel="noopener">Try its own page</a>`; return img.replaceWith(a); }
+  const [i, d] = n.split(':'); f.outerHTML = card.camera(S.camRows[i], card.miles(+d), !S.data?.live, rest);
+  $$('#card .cam img').forEach(x => x.onerror = () => nextCam(x));
+}
+const mode = () => shown?.way ? 'way' : shown?.p ? 'block' : '';
+function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.way) return hide(); setEnd('from', null); setEnd('to', null); hello(); }
+function hello() { if (S.way || shown) return; show(card.story(S)); story = true; }
+// With a route on the map the form folds to one line, and the pins step aside so the way can be seen
+function fold() { const on = !!S.way; document.body.classList.toggle('has-way', on); document.body.classList.remove('editing');
+  if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
+function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); shown = null; setPick(null); }
+function setPick(id) { S.pick = id; if (map.getLayer('pick-o')) map.setFilter('pick-o', ['==', ['get', 'i'], id || -1]); }
+function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); }
+const again = () => { if (story) { show(card.story(S)); story = true; return; } if (shown && !$('#card').hidden) { const y = $('#card').scrollTop, open = $('#card details')?.open, cam = $('#card .cam'), v = $('#along')?.value, w = shown.way; show(w ? card.route(S.way, S) : card.block(shown.p, shown.at, S)); const fresh = $('#card .cam'); if (cam && fresh && shown.cam !== null) fresh.replaceWith(cam); if (v && $('#along')) { $('#along').value = v; along(); } if (open && $('#card details')) $('#card details').open = true; $('#card').scrollTop = y; } };
+const pad = r => [[r.x - r.r, r.y - r.r], [r.x + r.r, r.y + r.r]];
+function hit(point, focus, r = 9) {
+  const box = pad({ ...point, x: point.x, y: point.y, r }), q = l => l.some(x => map.getLayer(x)) ? map.queryRenderedFeatures(box, { layers: l.filter(x => map.getLayer(x)) }) : [];
+  const ppl = q(['people']); if (ppl.length) { const ids = [...new Set(ppl.map(f => f.properties.n))]; shown = null; setPick(null); return show(card.reportCard(ids.map(i => S.data.people[i]).sort((a, b) => b.t - a.t)), focus); }
+  const ice = q(['ice-hit']); if (ice.length) { shown = null; setPick(null); return show(card.iceCard(S.crash.spots[ice[0].properties.n], S.crash.years), focus); }
+  const cam = q(['cams']); if (cam.length) { shown = null; setPick(null); return show(card.camCard(S.camRows[cam[0].properties.n], S), focus); }
+  const shut = q(['shut']); if (shut.length) { shown = null; setPick(null); return show(card.shutCard(shut[0].properties), focus); }
+  const ll = map.unproject([point.x, point.y]);
+  if (map.getZoom() < 12) { map.easeTo({ center: ll, zoom: 14.4, duration: calm.matches ? 0 : 700 }); return map.once('idle', () => hit({ x: map.project(ll).x, y: map.project(ll).y }, focus, 24)); }
+  const bl = near(q(['blocks']), ll); if (bl) return pickBlock(bl.properties, mid(bl, ll), focus);
+  if (r < 40) return hit(point, focus, r + 16);
+  if (focus) say('No street here. Move the map a little.'); else if (!S.way) hide();
+}
+const lines = g => g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+function near(fs, ll) { let b = null; for (const f of fs) for (const l of lines(f.geometry)) for (let i = 1; i < l.length; i++) for (let k = 0; k <= 4; k++) { const x = l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 4, y = l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / 4, d = km(ll.lng, ll.lat, x, y); if (!b || d < b[0]) b = [d, f]; } return b?.[1]; }
+function mid(f, ll) { const l = lines(f.geometry)[0], m = l[Math.floor(l.length / 2)], n = l[Math.floor((l.length - 1) / 2)]; return [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2]; }
+const room = () => small.matches ? { top: document.body.classList.contains('has-way') ? 40 : 230, bottom: Math.round(innerHeight * .52) + 16, left: 34, right: 84 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
+let trip = 0;
+function go(where, zoom, id, focus) {   // id: a block number, 0 = whatever is there, null = only move
+  const mine = ++trip, o = { center: where, zoom, padding: room(), duration: calm.matches ? 0 : 1100 };
+  let left = 40;
+  const land = () => {
+    if (mine !== trip) return;
+    if (id === 0) return map.areTilesLoaded() || !left-- ? hit(map.project(where), focus, 24) : setTimeout(land, 200);
+    const f = map.querySourceFeatures('v', { sourceLayer: 'blocks', filter: ['==', ['get', 'i'], id] })[0];
+    f ? pickBlock(f.properties, where, focus) : left-- ? setTimeout(land, 200) : say('That street did not load. Try once more.');
+  };
+  if (id !== null) map.once('moveend', land);
+  map.easeTo(o);
+}
+// ---- From and To
+let hits = [], hot = -1, turn = 0, cur = 'from', walk = 0;
+const ends = { from: null, to: null }, box = { from: $('#q'), to: $('#q2') }, ul = $('#hits');
+const HERE = { kind: 'me', name: 'Where I am', sub: '' };
+const shut = () => { hits = []; hot = -1; ul.hidden = true; for (const k in box) { box[k].setAttribute('aria-expanded', false); box[k].removeAttribute('aria-activedescendant'); } };
+const wipes = () => { for (const k in box) $(`[data-wipe=${k}]`).hidden = !box[k].value; };
+function list(none) {
+  const q = box[cur]; ul.hidden = !hits.length && !none; q.setAttribute('aria-expanded', !ul.hidden); wipes();
+  ul.innerHTML = hits.length ? hits.map((h, i) => `<li id="h${i}" role="option" aria-selected="${i === hot}">${icon(h.kind === 'cross' ? 'plus' : h.kind === 'street' ? 'route' : 'me', 20)}<b>${esc(h.name)}</b><span>${esc(h.sub)}</span></li>`).join('') : none ? `<li class="none">${none}</li>` : '';
+  hot >= 0 ? q.setAttribute('aria-activedescendant', 'h' + hot) : q.removeAttribute('aria-activedescendant');
+}
+async function type() {
+  const mine = ++turn, v = box[cur].value.trim(); hot = -1;
+  if (v.length < 2) { hits = v ? [] : [HERE]; return list(); }
+  try { const h = await search.suggest(v); if (mine === turn) { hits = h; list(h.length ? '' : 'No street or place by that name in King County'); } } catch { if (mine === turn) { hits = []; list('The street list did not load. Try once more.'); } }
+}
+const inCounty = c => !(c[0] < -122.6 || c[0] > -121 || c[1] < 47.05 || c[1] > 47.82);
+const whereAmI = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { const c = [p.coords.longitude, p.coords.latitude]; inCounty(c) ? ok(c) : no('You are outside King County.'); }, () => no('Your place was not shared.'), { timeout: 8000 }) : no('This browser cannot share a place.'));
+async function choose(h) {
+  const k = cur; box[k].value = h.name; shut(); wipes();
+  let f; try { f = h.kind === 'me' ? { at: await whereAmI(), zoom: 16 } : await search.find(h); } catch (e) { if (h.kind === 'me') { box[k].value = ''; wipes(); } return say(typeof e === 'string' ? e : 'That did not load. Try once more.'); }
+  if (!f) return say('That street has no block to show.');
+  if (h.num && !f.exact) say('That number was not found. This is the closest block.');
+  if (small.matches) box[k].blur();
+  setEnd(k, { at: f.at, id: h.big ? 0 : f.id ?? 0, name: h.name });
+  if (!(ends.from && ends.to)) { if (h.big) hide(); go(f.at, f.zoom, h.big ? null : f.id ?? 0, false); if (!small.matches) box[k === 'from' ? 'to' : 'from'].focus({ preventScroll: true }); shut(); }
+}
+function setEnd(k, v) { ends[k] = v; box[k].value = v ? v.name : ''; wipes(); if (ends.from && ends.to) makeWay(); else dropWay(); }
+function dropWay() { walk++; if (!S.way) return; S.way = null; fold(); if (mode() === 'way') { shown = null; hide(); } draw(); }
+const feat = (coords, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: coords } });
+// Pieces next to each other with the same colour go in one line
+const painted = R => { const o = []; for (const s of R.steps) { const c = s.s === null ? null : STEPS.filter(x => Math.abs(s.s) >= x).at(-1) ?? 0, l = o.at(-1); if (l && l.c === c) l.p.push(...s.c.slice(1)); else o.push({ c, p: [...s.c] }); } return FC(o.map(x => feat(x.p, x.c === null ? {} : { s: x.c }))); };
+function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); }
+async function makeWay(still) {
+  const mine = ++walk, from = ends.from, to = ends.to; document.body.classList.add('busy'); if (!roads.ready()) say('Reading the road network');
+  try {
+    const p = await roads.plan(from, to, { snow: S.data?.snow, spots: S.crash?.spots }); if (mine !== walk) return; $('#say').classList.remove('on');
+    if (p.same) { dropWay(); return say('Those two are the same place.'); }
+    if (p.apart) { dropWay(); return say('No road joins those two. Vashon needs a ferry.'); }
+    S.way = { from, to, plan: p, pick: S.way && still ? S.way.pick : p.one ? 'quick' : 'easy' }; layWay(); fold(); draw(); if (!still) { trip++; if (!$('#panel').hidden) closePanel(); showWay(true); } else if (mode() === 'way') again();
+  } catch (e) { console.error(e); if (mine === walk) say('The road network did not load. Try once more.'); } finally { if (mine === walk) document.body.classList.remove('busy'); }
+}
+// The map adds this to the room it already keeps free, so only the difference is passed on
+const less = r => { const p = map.getPadding(); return { top: r.top - p.top, bottom: r.bottom - p.bottom, left: r.left - p.left, right: r.right - p.right }; };
+function showWay(move) {
+  shown = { way: true }; setPick(null); show(card.route(S.way, S)); if (!move) return;
+  const all = [...S.way.plan.quick.coords, ...S.way.plan.easy.coords], x = all.map(c => c[0]), y = all.map(c => c[1]);
+  map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: less(room()), maxZoom: 16, bearing: map.getBearing(), pitch: map.getPitch(), duration: calm.matches ? 0 : 1100 });
+}
+function along(e) {
+  const el = $('#along'), R = S.way.plan[S.way.pick], first = !e && R.steps[el.dataset.step], m = first ? first.at + first.d / 2 : el.value / 1000 * R.m, s = first || R.steps.find(x => m <= x.at + x.d) || R.steps.at(-1), f = Math.min(1, Math.max(0, (m - s.at) / s.d)), n = f * (s.c.length - 1), i = Math.min(s.c.length - 2, Math.floor(n)), k = n - i, a = s.c[i], b = s.c[i + 1];
+  const h = $('#hair'); h.hidden = false; h.style.left = `calc(${el.value / 10}% + ${(11 - el.value / 1000 * 22).toFixed(1)}px)`;
+  const t = `${s.name || 'Unnamed street'}: ${card.slopeSay(s.s)}${s.inch != null ? `, about ${s.inch.toFixed(1)} in of snow` : ''}`; $('#spot').textContent = t; el.setAttribute('aria-valuetext', t);
+  S.way.dot = FC([pt([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], {})]); map.getSource('dot')?.setData(S.way.dot); el.oninput = along;
+}
+for (const k in box) {
+  const q = box[k];
+  q.addEventListener('focus', () => { cur = k; search.load().catch(() => {}); if (!ends[k] || !q.value) type(); });
+  q.addEventListener('input', () => { cur = k; if (ends[k]) { ends[k] = null; dropWay(); } type(); });
+  q.addEventListener('blur', () => setTimeout(() => { if (cur === k && document.activeElement !== q) shut(); }, 150));
+  q.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) { e.preventDefault(); hot = (hot + (e.key === 'ArrowDown' ? 1 : hits.length)) % hits.length; if (hot < 0) hot = hits.length - 1; list(); $('#h' + hot).scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Escape') { e.stopPropagation(); shut(); }
+  });
+}
+$('#find').addEventListener('submit', async e => { e.preventDefault(); if (hot < 0 && box[cur].value.trim().length > 1) await type(); const h = hits[Math.max(0, hot)]; if (h && (h.kind !== 'me' || hot >= 0)) choose(h); });
+ul.addEventListener('mousedown', e => e.preventDefault());
+ul.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) choose(hits[+li.id.slice(1)]); });
+$('#swap').onclick = () => { const { from: a, to: b } = ends, t = box.from.value; box.from.value = box.to.value; box.to.value = t; ends.from = b; ends.to = a; wipes(); shut(); if (a && b) makeWay(); };
+// ---- your car
+function carButton() { const c = S.car, on = !empty(c); $('#car-b').innerHTML = `${icon('car')}<span>Car</span>`; $('#car-b').classList.toggle('set', on); $('#car-b').setAttribute('aria-label', on ? 'Your car: ' + sum(c) : 'Your car, if you like'); }
+function setCar(v) {
+  if (v === 'none') S.car = null; else { const [k, x] = v.split(':'); S.car = { ...S.car, [k]: S.car?.[k] === x ? undefined : x }; }
+  keep('hc-car', empty(S.car) ? null : JSON.stringify(S.car)); carButton(); const y = $('#panel').scrollTop; openPanel('car'); $('#panel').scrollTop = y; ($(`[data-car="${v}"]`) || $('#panel h2')).focus({ preventScroll: true }); if (S.way) again();
+}
+// ---- panels
+function openPanel(k) {
+  const el = $('#panel'); el.dataset.kind = k; el.innerHTML = panels[k](S); el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-panel');
+  $$('.tools [data-panel]').forEach(b => b.setAttribute('aria-expanded', b.dataset.panel === k)); if (k === 'car') $('#panel').classList.add('side-l'); else $('#panel').classList.remove('side-l');
+}
+function closePanel() { $('#panel').hidden = true; document.body.classList.remove('has-panel'); $$('.tools [data-panel]').forEach(b => b.setAttribute('aria-expanded', false)); from?.isConnected && from.focus(); from = null; }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.tools')) menu(false); return; }
+  if (b.dataset.panel) { const open = $('#panel').dataset.kind === b.dataset.panel && !$('#panel').hidden; if (open) return closePanel(); from = b; openPanel(b.dataset.panel); $('#panel h2').focus({ preventScroll: true }); }
+  if (b.dataset.when && b.dataset.when !== which) load(b.dataset.when);
+  if (b.dataset.car) return setCar(b.dataset.car);
+  if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
+  if (b.dataset.wipe) { cur = b.dataset.wipe; setEnd(cur, null); box[cur].focus(); }
+  if (b.dataset.end && shown?.p) { const p = shown.p, at = shown.at, k = b.dataset.end; setEnd(k, { at, id: p.i, name: `${p.n}${p.b ? ', ' + p.b.split(' to ')[0] : p.k ? ' ' + p.k : ''}` }); if (!S.way && !(ends.from && ends.to)) say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); }
+  if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
+  if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(play); else { at(S.data.from); $('#tr').value = S.t; stop(); play(); } }
+  if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
+  if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); if (b.dataset.layer === 'cams' && S.layers.cams && map.getZoom() < 11) say('Zoom in to see the cameras.'); }
+  if ('tilt' in b.dataset) { S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
+  if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
+  if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#panel').hidden) closePanel(); else if ($('.tools').classList.contains('open')) { menu(false); $('#layers-b').focus(); } else if (!$('#card').hidden) closeCard(); });
+function menu(on) { $('.tools').classList.toggle('open', on); $('#layers-b').setAttribute('aria-expanded', on); }
+$('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
+function retheme() { S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
+$('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
+darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+$('#credit').innerHTML = `Seattle, King County, USGS, <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a> <button data-panel="data">No promise that it is right</button>`;
+
+// ---- start
+try {
+  const [cams, places, st] = await Promise.all([once('data/cameras.json'), once('data/search/places.json'), feeds.storms(), search.load()]);
+  storms = st; S.camRows = cams; S.cams = FC(cams.map((c, n) => pt([c[1], c[2]], { n })));
+  const big = ['Seattle', 'Bellevue', 'Redmond', 'Kirkland', 'Renton', 'Kent', 'Federal Way', 'Issaquah', 'Sammamish', 'Shoreline', 'Auburn', 'Woodinville', 'North Bend', 'Enumclaw'];
+  S.towns = FC(places.filter(p => p[3]).map(p => pt([p[1], p[2]], { n: p[0], k: p[3], r: big.includes(p[0]) ? big.indexOf(p[0]) : 50 })));
+  S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[2] })));
+  try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
+  which = storms[0].id; chrome();
+  map = await make(S); if (location.hostname === "localhost") window.__map = map;
+  $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut();
+  $('#me').onclick = () => whereAmI().then(c => go(c, 16, 0), say);
+  const turnBy = d => map.easeTo({ bearing: Math.round((map.getBearing() + d) / 45) * 45, duration: calm.matches ? 0 : 450 });
+  $('#tl-b').onclick = () => turnBy(-45); $('#tr-b').onclick = () => turnBy(45); $('#north').onclick = () => map.easeTo({ bearing: 0, duration: calm.matches ? 0 : 450 });
+  const needle = () => { $('#north svg').style.transform = `rotate(${-map.getBearing()}deg)`; }; map.on('rotate', needle); needle();
+  map.on('click', e => { menu(false); hit(e.point); });
+  map.on('mousemove', e => { const l = ['people', 'ice-hit', 'cams', 'shut', 'blocks'].filter(x => map.getLayer(x)); map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: l }).length ? 'pointer' : ''; });
+  const cv = map.getCanvas(); cv.setAttribute('aria-label', 'Map. Arrow keys move it, plus and minus zoom, Enter picks the street in the middle.');
+  cv.addEventListener('focus', () => $('#cross').hidden = !cv.matches(':focus-visible')); cv.addEventListener('blur', () => $('#cross').hidden = true);
+  cv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const r = cv.getBoundingClientRect(); hit({ x: r.width / 2, y: r.height / 2 }, true); } });
+  new ResizeObserver(() => root.style.setProperty('--deck', $('.deck').offsetHeight + 'px')).observe($('.deck'));
+  S.rec = await feeds.record();
+  hello();
+  await load(storms[0].id);
+} catch (e) { console.error(e); $('#time').innerHTML = '<div class="nowrow"><b>The map did not load. Reload the page to try again.</b></div>'; }

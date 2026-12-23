@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seattle Snow Route: hills, snow and ice on your way</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Type From and To. See the hills, the snow and past ice crashes on your way, and a gentler way if there is one. Free, for Seattle and all of King County.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="css/style.css">
+<script>try{var t=localStorage.getItem('hc-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<main id="map" aria-label="Map of street steepness"></main>
+<div id="cross" hidden></div>
+
+<section class="deck" aria-label="Find a street">
+  <header class="brand">
+    <img src="img/mark.svg" width="34" height="34" alt="">
+    <h1>Seattle Snow Route</h1>
+    <button class="ib" id="theme" aria-label="Light or dark"></button>
+  </header>
+  <form id="find" role="search" autocomplete="off">
+    <div class="end"><label for="q">From</label><input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" placeholder="Street or place" enterkeyhint="search" spellcheck="false"><button type="button" class="ib" data-wipe="from" aria-label="Empty From" hidden></button></div>
+    <button type="button" class="side" id="swap" aria-label="Swap From and To"></button>
+    <div class="end"><label for="q2">To</label><input id="q2" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" placeholder="Street or place" enterkeyhint="go" spellcheck="false"><button type="button" class="ib" data-wipe="to" aria-label="Empty To" hidden></button></div>
+    <button type="button" class="side" id="car-b" data-panel="car" aria-label="Your car, if you like"></button>
+    <button type="submit" hidden></button>
+  </form>
+  <ul id="hits" role="listbox" aria-label="Matches" hidden></ul>
+  <div class="when" role="group" aria-label="Which snow"></div>
+</section>
+
+<article id="card" aria-live="polite" hidden></article>
+
+<nav class="tools" aria-label="Map and records">
+  <button id="layers-b" aria-expanded="false" aria-controls="layers"><span class="ico" data-i="layers"></span>Layers</button>
+  <button data-tilt aria-pressed="false" aria-label="3D view"><span class="ico" data-i="hill"></span>3D</button>
+  <button data-panel="storm"><span class="ico" data-i="clock"></span>Storm</button>
+  <button data-panel="data"><span class="ico" data-i="info"></span>About</button>
+  <div id="layers" role="group" aria-label="Layers"></div>
+</nav>
+<div class="zoom" role="group" aria-label="Move the map">
+  <button class="ib" id="zin" aria-label="Zoom in"></button>
+  <button class="ib" id="zout" aria-label="Zoom out"></button>
+  <button class="ib" id="tl-b" aria-label="Turn the map left" title="Turn the map left"></button>
+  <button class="ib" id="tr-b" aria-label="Turn the map right" title="Turn the map right. Or drag with the right mouse button, or with two fingers"></button>
+  <button class="ib" id="north" aria-label="Turn north up" title="Turn north up"></button>
+  <button class="ib" id="me" aria-label="Go to where I am" title="Go to where I am"></button>
+</div>
+
+<div class="foot">
+  <section id="legend" aria-label="Colours"></section>
+  <section id="time" aria-label="Time in the storm"></section>
+  <p id="credit"></p>
+</div>
+
+<aside id="panel" role="dialog" aria-modal="false" aria-labelledby="panel-h" hidden></aside>
+<p id="say" role="status"></p>
+<noscript><p class="nojs">This map needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

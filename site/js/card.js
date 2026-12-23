@@ -1,0 +1,104 @@
+import { icon } from './icons.js';
+import { esc } from './net.js';
+import { stamp, clock, now, day, hour } from './time.js';
+import { snowAt, km } from './snow.js';
+import { KINDS } from './people.js';
+import { WHO } from './feeds.js';
+import { cityName } from './search.js';
+import { LOOK, STEPS } from './map.js';
+import { bodyArt, empty, sum, stopSay } from './car.js';
+import { rate } from './level.js';
+export const OWNER = ['City of Seattle', 'Washington State DOT', 'King County', 'City of Redmond', 'City of Kirkland'];
+const ROUTE = { sea: 'Seattle', bel: 'Bellevue', kir: 'Kirkland', bur: 'Burien', ken: 'Kent', red: 'Redmond', kc: 'King County' };
+const HAS_ROUTES = { Seattle: 1, Bellevue: 1, Kirkland: 1, Burien: 1, Kent: 1, Redmond: 1, 'King County': 1 };
+export const miles = k => { const m = k / 1.609344; return m < .19 ? `${Math.max(50, Math.round(m * 5280 / 50) * 50)} ft` : `${m.toFixed(1)} mi`; };
+export const steepWord = s => s == null ? 'Not worked out' : s < 2 ? 'Nearly flat' : s < 5 ? 'Gentle' : s < 10 ? 'Some slope' : s < 15 ? 'Steep' : s < 20 ? 'Very steep' : 'One of the steepest';
+export const ramp = (s, theme) => { const i = STEPS.filter(x => s >= x).length; return i ? LOOK[theme].steep[i - 1] : LOOK[theme].flat; };
+// The street seen from the side, at its true angle. The white layer is the snow estimate, thicker than life.
+export function wedge(s, inches, theme, w = 320) {
+  const rise = Math.min(35, s ?? 0) / 100 * (w - 20), h = Math.max(46, rise + 40), b = h - 6, y = b - 8 - rise, cap = inches ? Math.min(16, 3 + inches * 2) : 0;
+  const deg = -Math.atan2(rise, w - 20) * 180 / Math.PI, cx = 10 + (w - 20) * .3, cy = b - 8 - rise * .3 - cap;
+  return `<svg class="wedge" viewBox="0 0 ${w} ${h.toFixed(0)}" role="img" aria-label="The street from the side at its true angle"><path d="M10 ${b}V${b - 8}L${w - 10} ${y.toFixed(1)}V${b}z" fill="${s == null ? 'var(--line)' : ramp(s, theme)}"/>${cap ? `<path d="M10 ${b - 8}L${w - 10} ${y.toFixed(1)}V${(y - cap).toFixed(1)}L10 ${b - 8 - cap}z" class="cap"/>` : ''}<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(2)})" class="car"><path d="M2-5h40v-7q0-3-4-3l-6-1-6-6H13l-6 7-3 1q-2 1-2 4z"/><circle cx="11" cy="-4.500" r="4.500"/><circle cx="33" cy="-4.500" r="4.500"/></g></svg>`;
+}
+const days = t => [...new Set([day(Math.min(...t)), day(Math.max(...t))])].join(' to ');
+const row = (i, head, sub = '', cls = '') => `<li class="${cls}">${icon(i)}<div><b>${head}</b>${sub ? `<span>${sub}</span>` : ''}</div></li>`;
+const top = (title, sub) => `<header><div><h2 tabindex="-1">${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>`;
+
+export function camera(c, away, past, rest = []) {
+  return `<figure class="cam" data-rest="${rest.join()}" data-url="${esc(c[3])}"><img alt="Traffic camera at ${esc(c[0])}" src="${esc(c[3])}${c[3].includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 60000)}" referrerpolicy="no-referrer"><figcaption>${icon('cam')}<div><b>${esc(c[0])}</b><span>${away ? away + ' away. ' : ''}Camera at ${clock(now())}${past ? ' today, not during the storm' : ''}. ${OWNER[c[4]]}</span></div></figcaption></figure>`;
+}
+// The nearest camera, with the next few behind it: when a picture does not come, the page takes the next one
+export const closeCams = (cams, lon, lat, n = 6) => cams.map((c, i) => [km(lon, lat, c[1], c[2]), i]).filter(x => x[0] < 5).sort((a, b) => a[0] - b[0]).slice(0, n);
+export const camsAt = (S, at) => { const l = closeCams(S.camRows, ...at); return l.length ? camera(S.camRows[l[0][1]], miles(l[0][0]), !S.data?.live, l.slice(1).map(x => x[1] + ':' + x[0].toFixed(3))) : ''; };
+export function lineDist(lon, lat, coords) {   // km to the nearest piece of a line
+  const X = 75.2, Y = 111.2; let best = Infinity;
+  for (let i = 1; i < coords.length; i++) {
+    const ax = (coords[i - 1][0] - lon) * X, ay = (coords[i - 1][1] - lat) * Y, bx = (coords[i][0] - lon) * X, by = (coords[i][1] - lat) * Y, dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+export function plowOf(D, id, lon, lat, T) {
+  if (D.byBlock) { const p = D.byBlock.get(id); return p && p.t <= T ? p : null; }
+  let b = null; for (const f of D.seen.features) if ((!b || f.properties.t > b.t) && lineDist(lon, lat, f.geometry.coordinates) < .014) b = f.properties; return b;
+}
+export function block(p, at, S) {
+  const D = S.data, T = S.t, city = cityName(p.c), named = !['Unnamed', 'Street'].includes(p.n);
+  const sn = D?.snow ? snowAt(D.snow, at[0], at[1], p.e) : null, plow = D && plowOf(D, p.i, at[0], at[1], T);
+  const near = (D?.people || []).filter(r => r.t <= T && r.kind !== 'depth').map(r => [km(at[0], at[1], r.lon, r.lat), r]).filter(x => x[0] < .8).sort((a, b) => b[1].t - a[1].t);
+  const li = [], ice = S.crash && p.c === 0 ? S.crash.spots.filter(x => x[5].includes(p.i)).reduce((a, x) => a + x[2], 0) : null;
+  li.push(row('up', `${p.e.toLocaleString('en-US')} ft above sea level`, p.s != null && Math.abs(p.h - p.l) > 0 ? `${p.l.toLocaleString('en-US')} to ${p.h.toLocaleString('en-US')} ft on this block` : ''));
+  if (sn?.inches != null) li.push(row('snow', `About ${sn.inches < .25 ? 'no snow' : sn.inches.toFixed(1) + ' in of snow'} <em>Estimate</em>`, `Nearest report: ${sn.near.in} in, ${miles(sn.nearKm)} away, ${stamp(sn.near.t)}<details><summary>How this is worked out</summary>Height of the street, plus ${D.snow.reports.length} snow reports, ${days(D.snow.reports.map(r => r.t))}. Nearer reports count more. Snow that fell, not snow on the road now.${D.snow.miss ? ` Tested on the reports themselves, it was off by ${D.snow.miss} in on average.` : ''}</details>`));
+  else if (sn) li.push(row('snow', 'No snow estimate here', sn.why === 'high' ? 'Higher than any report we have' : `Nearest report is ${miles(sn.nearKm)} away`));
+  else li.push(row('snow', 'No snow estimate now', D?.few ? `${D.few} snow reports in the last day: too few` : 'No snow reports in the last day'));
+  li.push(p.p ? row('route', `On a plow route`, `${ROUTE[p.p.replace(/[0-9n]+$/, '')]}${/\d$/.test(p.p) ? ', level ' + p.p.slice(-1) : ''}`, 'on') : row('route', HAS_ROUTES[city] ? 'Not on a plow route map' : 'No plow route found', HAS_ROUTES[city] ? `${city}'s own map` : `${city} has no route file we can read`));
+  li.push(plow ? row('plow', `Plow seen ${(plow.about ? hour : stamp)(plow.t)}`, WHO[plow.w], 'on') : row('plow', 'No plow record saved', city === 'Seattle' && !D?.live ? 'Seattle\'s plow map was already empty when we read it' : 'A plow may still have come'));
+  if (near.length) li.push(row('chat', `${near.length} report${near.length > 1 ? 's' : ''} within half a mile`, near.slice(0, 3).map(([d, r]) => `${KINDS[r.kind].name}, ${miles(d)}, ${stamp(r.t)}`).join('<br>')));
+  else li.push(row('chat', 'No reports within half a mile', city === 'Seattle' ? '' : 'Only Seattle shares these reports'));
+  if (ice !== null) li.push(row('crash', `${ice || 'No'} past crash${ice === 1 ? '' : 'es'} on snow or ice`, `On this block or at its corners, ${S.crash.years.join(' to ')}`));
+  const where = [p.b ? esc(p.b) : p.k ? (p.c === 0 ? `${p.k} block` : `Near number ${Math.round(p.k / 100) * 100 || p.k}`) : '', city].filter(Boolean).join('. ');
+  return top(named ? p.n : 'Unnamed street', where) + `<div class="pair"><button data-end="from">${icon('route', 20)}Start here</button><button data-end="to">${icon('hill', 20)}Go here</button></div>` + `<div class="steep"><p><strong>${p.s == null ? 'No number' : p.s + '%'}</strong><span>${steepWord(p.s)}</span></p>${wedge(p.s, sn?.inches, S.theme)}${p.s != null ? `<small>Drawn at its true angle. ${Math.round(p.d * 3.28084 / 10) * 10} ft long.</small>` : '<small>Too short, or a bridge.</small>'}</div><ul class="facts">${li.join('')}</ul>${camsAt(S, at)}`;
+}
+export const camCard = (c, S) => top('Traffic camera', '') + camera(c, '', !S.data?.live, closeCams(S.camRows, c[1], c[2]).filter(x => S.camRows[x[1]] !== c).map(x => x[1] + ':' + x[0].toFixed(3)));
+export const reportCard = rows => top(rows.length > 1 ? `${rows.length} reports here` : KINDS[rows[0].kind].name, '') + `<ul class="facts">${rows.slice(0, 12).map(r => row(KINDS[r.kind].icon, r.kind === 'depth' ? `${r.in} in of snow measured` : KINDS[r.kind].name, `${stamp(r.t)}${r.place ? '. ' + esc(r.place.replace(/^(\d+) ([NSEW]+) /, '$1 mi $2 of ')) : ''}`)).join('')}</ul>`;
+export const shutCard = p => top('Road closed by the county', '') + `<ul class="facts">${row('shut', esc(p.name), `From ${stamp(p.t)}${p.end < 4e9 ? ` to ${stamp(p.end)}` : ''}`)}</ul>`;
+export const iceCard = (x, y) => top(`${x[2]} crash${x[2] > 1 ? 'es' : ''} on snow or ice here`, '') + `<ul class="facts">${row('crash', x[3] ? `${x[3]} with someone hurt` : 'Nobody reported hurt', `Seattle records, ${y.join(' to ')}. Latest in ${x[4]}`)}</ul>`;
+// ---- first look
+export const story = S => `<header><div><h2 tabindex="-1">Do you know the hills on your way?</h2></div><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>${wedge(18, 3, S.theme)}<p class="lead">Seattle had a really bad snow storm in December 2026. Many people don't know how steep their route is until it turns to ice. Look at yours first, then decide.</p>
+  <ul class="nums"><li><strong>1 in 10</strong><span>street blocks climbs 10% or more</span></li>${S.crash ? `<li><strong>${S.crash.bins['15 or more'].ratio.toFixed(1)}x</strong><span>as many ice crashes at 15% or steeper as under 5%, for the same number of dry-road crashes</span></li>` : ''}</ul>
+  <button class="go" data-start>${icon('route')}Check my route</button><button class="chg wide" data-panel="storm">The storm, hour by hour</button>`;
+// ---- the route
+const mins = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const mi = m => (m / 1609.344).toFixed(1) + ' mi';
+export function profile(R, S) {
+  const spot = rate(R).at || R.steps[R.worst] || R.steps[0];   // starts where the slip level comes from
+  const w = 340, h = 104, z = R.profile.map(p => p[1]), lo = Math.min(...z), span = Math.max(150, Math.max(...z) - lo), x = m => m / R.m * w, y = v => h - 12 - (v - lo) / span * (h - 30);
+  const bars = R.steps.map((s, i) => `<path d="M${x(s.at).toFixed(1)} ${h}V${y(R.profile[i][1]).toFixed(1)}L${x(s.at + s.d).toFixed(1)} ${y(R.profile[i + 1][1]).toFixed(1)}V${h}z" fill="${s.s === null ? 'var(--line)' : ramp(Math.abs(s.s), S.theme)}"/>`).join('');
+  return `<div class="prof"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="The height of the ground along the route. Lowest ${lo} ft, highest ${Math.max(...z)} ft"><g shape-rendering="crispEdges">${bars}</g><path d="M${R.profile.map(([m, v]) => x(m).toFixed(1) + ' ' + y(v).toFixed(1)).join('L')}" class="ridge" vector-effect="non-scaling-stroke"/></svg><i id="hair" hidden></i>
+    <input type="range" id="along" min="0" max="1000" data-step="${R.steps.indexOf(spot)}" value="${Math.round((spot.at + spot.d / 2) / R.m * 1000)}" aria-label="Move along the route"><p id="spot"></p></div>`;
+}
+export const slopeSay = s => s === null ? 'steepness not worked out' : s === 0 ? 'flat' : `${Math.abs(s)}% ${s > 0 ? 'up' : 'down'}`;
+const tile = (n, big, small, cls = '') => `<li class="${cls}">${icon(n, 20)}<strong>${big}</strong><span>${small}</span></li>`;
+const LEVELS = ['Low', 'Medium', 'High'];
+const gauge = n => `<svg class="gauge" viewBox="0 0 92 54" aria-hidden="true">${[0, 1, 2].map(i => { const f = k => { const a = Math.PI * (1 - k); return `${(46 + 36 * Math.cos(a)).toFixed(1)} ${(46 - 36 * Math.sin(a)).toFixed(1)}`; }; return `<path d="M${f(i / 3 + .02)}A36 36 0 0 1 ${f((i + 1) / 3 - .02)}" class="${i <= n ? 'lit' : ''}"/>`; }).join('')}<path d="M46 46L${(46 + 23 * Math.cos(Math.PI * (1 - (n + .5) / 3))).toFixed(1)} ${(46 - 23 * Math.sin(Math.PI * (1 - (n + .5) / 3))).toFixed(1)}" class="hand"/><circle cx="46" cy="46" r="5"/></svg>`;
+export function route(W, S) {
+  const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
+  const shutOn = R => (D?.closures?.features || []).filter(f => f.properties.t <= S.t && f.properties.end > S.t && (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).some(l => l.some(q => lineDist(q[0], q[1], R.coords) < .012)));
+  const shut = shutOn(R), L = rate(R, shut.length), other = P[W.pick === 'quick' ? 'easy' : 'quick'], L2 = rate(other, shutOn(other).length), more = Math.round(P.easy.sec / 60) - Math.round(P.quick.sec / 60);
+  if (shut.length) li.push(row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on'));
+  const bare = R.streetM - R.fileM, plowed = R.fileM > 100 ? Math.round(R.plowM / R.fileM * 100) : null;
+  li.push(row('hill', R.steepM > 15 ? `${miles(R.steepM / 1000)} at 10% or more` : 'Nothing at 10% or more', R.unknownM > 80 ? `${miles(R.unknownM / 1000)} not worked out: bridges and highways` : ''));
+  li.push(plowed == null ? row('plow', 'No plow route file for these streets', 'Highways are not counted') : row('plow', `${plowed}% of the streets are on a plow route`, bare > 160 ? `Not counted: highways, and ${miles(bare / 1000)} where we have no route file` : 'Highways are not counted'));
+  li.push(row('crash', R.seaM < 30 ? 'No crash records here' : S.crash ? `${R.crashes || 'No'} past crash${R.crashes === 1 ? '' : 'es'} on snow or ice` : 'Crash records did not load', R.seaM < 30 ? 'We only have them for Seattle streets' : S.crash ? `Seattle streets only, no highways, ${S.crash.years.join(' to ')}. Busy streets have more of every crash` : ''));
+  li.push(row('chat', `${near.length || 'No'} report${near.length === 1 ? '' : 's'} within 330 ft of the way`, D?.live ? 'Last 24 hours' : `Up to ${stamp(S.t)}`));
+  const tab = (k, n) => { const l = rate(P[k], shutOn(P[k]).length).n; return `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${n}</b><strong>${mins(P[k].sec)}</strong><span class="lv l${l}"><i></i>${LEVELS[l]}, ${P[k].steep}%</span></button>`; };
+  const tip = P.one ? 'We found no gentler way.' : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : L.n === 2 && L2.n === 2 ? 'Both ways have a steep part.' : '';
+  return `<header><div><h2 tabindex="-1">${esc(W.from.name)} to ${esc(W.to.name)}</h2></div><button class="chg" data-change>Change</button><button class="ib" data-close aria-label="Close this route">${icon('x')}</button></header>
+    <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why}${tip ? ` <b>${tip}</b>` : ''}</p></section>
+    <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
+    <ul class="trio">${tile('hill', R.steep + '%', 'steepest')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}${R.seaM < 30 || !S.crash ? tile('crash', '?', 'no crash records', 'dim') : tile('crash', R.crashes, 'past ice crashes')}</ul>
+    ${profile(R, S)}
+    <button class="mycar" data-panel="car"><svg viewBox="0 0 210 82" aria-hidden="true">${bodyArt(c?.gap === 'high' ? 'high' : 'low')}<circle cx="46" cy="62" r="18" class="tire gapped"/><circle cx="46" cy="62" r="9" class="rolls"/><circle cx="164" cy="62" r="18" class="tire gapped"/><circle cx="164" cy="62" r="9" class="rolls"/></svg><span><b>${empty(c) ? 'Add your car' : sum(c)}</b><small>${empty(c) ? 'Tires change how far you slide' : stopSay(c) || 'Add your tires too'}</small></span></button>
+    <details><summary>Everything on this way</summary><ul class="facts">${li.join('')}</ul>${camsAt(S, w.c[Math.floor(w.c.length / 2)])}
+    <p class="fine">Snow is what fell ${D?.live ? 'in the last 24 hours' : 'on ' + esc(D?.name || '')}. The road may look different now. The slip level goes up with the steepest part and the snow there: High from 15%, or from 10% with 2 in of snow. We chose the bands, and your car does not change them. Minutes are without snow or traffic.</p></details>`;
+}

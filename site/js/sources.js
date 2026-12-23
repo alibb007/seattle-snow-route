@@ -1,0 +1,24 @@
+// The drawer "About the data". Each deciding sentence is copied word for word; SOURCES.md has the longer notes.
+const NONE = 'No terms found on the service.';
+export const SOURCES = [
+  { name: 'City of Seattle streets', use: 'Steepness of every Seattle block, plow route levels, plow positions', terms: 'The City of Seattle makes no representation or warranty as to its accuracy', url: 'https://data-seattlecitygis.opendata.arcgis.com/', read: '22 Dec 2026', live: 'plow-sea' },
+  { name: 'City of Seattle crashes', use: 'Past crashes on snow, ice and dry road, 2004 to 2026', terms: 'The City of Seattle makes no representation or warranty as to its accuracy', url: 'https://data-seattlecitygis.opendata.arcgis.com/datasets/SeattleCityGIS::sdot-collisions-all-years/about', read: '22 Dec 2026' },
+  { name: 'City of Seattle requests', use: 'Snow and ice, branches near power lines', terms: 'Public Domain', url: 'https://data.seattle.gov/d/5ngg-rpne', read: '22 Dec 2026', live: 'city' },
+  { name: 'Seattle Fire 911', use: 'Wires down', terms: 'Public Domain', url: 'https://data.seattle.gov/d/kzjm-xkqj', read: '22 Dec 2026', live: 'wires' },
+  { name: 'King County GIS', use: 'Streets outside Seattle, the road network for routes, plow routes, closures, cameras, city lines, water, parks', terms: 'Any sale of this map or information on this map is prohibited except by written permission of King County.', url: 'https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights', read: '22 Dec 2026', live: 'shut' },
+  { name: 'King County plows', use: 'Where county plows went in the last 12 hours', terms: 'Same terms as King County GIS.', url: 'https://gismaps.kingcounty.gov/arcgis/rest/services/RoadAlerts/AVL_LiGOplowdata/MapServer', read: '22 Dec 2026', live: 'plow-kc' },
+  { name: 'City of Redmond', use: 'Plow routes, plow positions, cameras', terms: NONE, url: 'https://gis.redmond.gov/arcgis/rest/services/SnowPlow/SnowRoutes/MapServer', read: '22 Dec 2026', live: 'plow-red' },
+  { name: 'City of Kirkland', use: 'Plow routes, cameras', terms: 'None found on the routes', url: 'https://www.kirklandwa.gov', read: '22 Dec 2026' },
+  { name: 'City of Bellevue', use: 'Plow routes', terms: 'Any commercial use or sale of this data, or portions thereof, is prohibited without express written authorization', url: 'https://services1.arcgis.com/EYzEZbDhXZjURPbP/arcgis/rest/services/SnowRoutes/FeatureServer', read: '22 Dec 2026' },
+  { name: 'City of Kent', use: 'Plow routes', terms: 'you are hereby permitted by the City to copy, distribute, and otherwise use the information', url: 'https://services3.arcgis.com/AME2ELqJ7UG0JjrU/arcgis/rest/services/PUB_TRAN_SnowIceRoutes/FeatureServer', read: '22 Dec 2026' },
+  { name: 'City of Burien', use: 'Plow routes', terms: NONE, url: 'https://services6.arcgis.com/pZ4CUxkTrr0NFJXS/arcgis/rest/services/Snow_Plowing_Routes/FeatureServer', read: '22 Dec 2026' },
+  { name: 'Iowa Environmental Mesonet', use: 'Snow reports from trained watchers and CoCoRaHS', terms: 'in the public domain and may be used freely by anyone for any lawful purpose', url: 'https://mesonet.agron.iastate.edu/disclaimer.php', read: '22 Dec 2026', live: 'depth' },
+  { name: 'CoCoRaHS', use: 'Most of the snow measurements', terms: 'Creative Commons Attribution 4.0', url: 'https://www.cocorahs.org/Content.aspx?page=DataUsage', read: '22 Dec 2026' },
+  { name: 'National Weather Service', use: 'Warnings in force', terms: 'may be used without charge for any lawful purpose', url: 'https://www.weather.gov/disclaimer', read: '22 Dec 2026', live: 'nws' },
+  { name: 'US Geological Survey', use: 'Height of the ground', terms: 'considered to be in the U.S. Public Domain', url: 'https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits', read: '22 Dec 2026' },
+  { name: 'Seattle City Light', use: 'Total of customers without power', terms: NONE, url: 'https://www.seattle.gov/city-light/outages', read: '22 Dec 2026', live: 'scl' },
+  { name: 'Puget Sound Energy', use: 'Total of customers without power', terms: NONE, url: 'https://www.pse.com/outage/outage-map', read: '22 Dec 2026', live: 'saved' },
+  { name: 'King County Metro', use: 'Number of snow notices', terms: 'Transit scheduling, geographic, and real-time data provided by permission of King County', url: 'https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps', read: '22 Dec 2026', live: 'saved' },
+  { name: 'Washington State DOT', use: 'Highway cameras', terms: 'Copyright WSDOT © 2026', url: 'https://wsdot.wa.gov/traffic/api/', read: '22 Dec 2026' },
+  { name: 'MapLibre and Overpass', use: 'The map drawing library and the lettering', terms: 'BSD 3-Clause; SIL Open Font License 1.1', url: 'https://github.com/maplibre/maplibre-gl-js', read: '22 Dec 2026' },
+];
