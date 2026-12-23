@@ -75,7 +75,7 @@ The snow number is an estimate of what fell, and the road may look different now
 
 ## Licence
 
-Free to use, change and share, as long as you name **Ali B.B** and link to [the site](https://alibb007.github.io/seattle-snow-route/).
+Free to use, change and share, as long as you name **Ali Barfi Bafghi** and link to [the site](https://alibb007.github.io/seattle-snow-route/).
 
 | What | Licence |
 |---|---|

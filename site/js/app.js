@@ -348,7 +348,7 @@ $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
 function retheme() { if (playing) stop(); S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
 $('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
 darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-$('#credit').innerHTML = `Made by <a href="https://github.com/alibb007" rel="author">Ali B.B</a>. Data: Seattle, King County, USGS and <a href="methods.html#sources">others</a>. Map: <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. <a href="methods.html#legal">Free to use, terms</a>`;
+$('#credit').innerHTML = `Made by <a href="https://github.com/alibb007" rel="author">Ali Barfi Bafghi</a>. Data: Seattle, King County, USGS and <a href="methods.html#sources">others</a>. Map: <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. <a href="methods.html#legal">Free to use, terms</a>`;
 
 // ---- start
 try {
