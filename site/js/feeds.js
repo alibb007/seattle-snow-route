@@ -44,6 +44,13 @@ const LIVE = {
   nws: { name: 'Weather Service warnings', read: async () => (await json('https://api.weather.gov/alerts/active?zone=WAC033')).features.map(f => ({ name: f.properties.event + ((f.properties.geocode?.UGC || []).some(z => z === 'WAZ315' || z === 'WAC033') ? '' : ', outside Seattle'), until: f.properties.ends || f.properties.expires })) },
   scl: { name: 'Seattle City Light outages', read: async () => (await json('https://utilisocial.io/datacapable/v2/p/scl/map/events')).map(e => e.numPeople || 0) },
 };
+// Will it freeze? The Weather Service's own hours for that spot, up to 12 ahead. wet: rain or snow today, snow reported in the last day, or rain likely
+export async function sky([lon, lat], D) {
+  const p = await json(`https://api.weather.gov/points/${lat.toFixed(3)},${lon.toFixed(3)}`), h = (await json(p.properties.forecastHourly)).properties.periods.slice(0, 12), c = h.reduce((a, x) => x.temperature < a.temperature ? x : a);
+  const rain = await json('https://mesonet.agron.iastate.edu/api/1/currents.json?network=WA_ASOS').then(d => d.data.some(x => ['SEA', 'BFI', 'RNT'].includes(x.station) && x.pday > .005), () => false);
+  return { low: c.temperature, at: Date.parse(c.startTime) / 1000, wet: rain || h.some(x => (x.probabilityOfPrecipitation?.value ?? 0) >= 40) || D.people.some(r => r.kind === 'snow' || r.kind === 'depth') };
+}
+export const latest = async () => { const cfg = await once('config.json').catch(() => ({})); return cfg.saves ? json(cfg.saves + 'latest.json').catch(() => null) : null; };
 // Height of the ground from the page's own terrain tiles
 const dem = new Map();
 export async function heightFt(lon, lat) {

@@ -38,7 +38,7 @@ function legend() {
   const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
     + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>Snow estimate, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 4 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
-    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes. Busy streets have more</span>` : ''}</div>` : '');
+    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.rest.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
 }
 // ---- time in the storm
 const countAt = t => { const p = S.data.people; let a = 0, b = p.length; while (a < b) { const m = (a + b) >> 1; p[m].t <= t ? a = m + 1 : b = m; } return a; };
@@ -98,7 +98,9 @@ async function load(id) {
     if (id === 'now') { $('#time').className = 'now'; $('#time').innerHTML = '<div class="nowrow"><b>Reading the live feeds</b></div><progress max="1"></progress>'; chrome(); D = await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === mine) { p.max = m; p.value = n; } }); }
     else D = await feeds.storm(storms.find(s => s.id === id));
     if (which !== mine) return;
-    S.data = D; S.t = D.to; if (S.way) again(); S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}) })));
+    D.old = D.live && D.to - Math.max(...storms.map(s => s.to)) < 3 * 86400;   // a storm ended less than three days ago
+    S.data = D; S.t = D.to; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
+     S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}) })));
     chrome(); draw(); timebar(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
   } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The storm records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id); }
   finally { if (which === mine) document.body.classList.remove('busy'); }
@@ -133,7 +135,7 @@ const pad = r => [[r.x - r.r, r.y - r.r], [r.x + r.r, r.y + r.r]];
 function hit(point, focus, r = 9) {
   const box = pad({ ...point, x: point.x, y: point.y, r }), q = l => l.some(x => map.getLayer(x)) ? map.queryRenderedFeatures(box, { layers: l.filter(x => map.getLayer(x)) }) : [];
   const ppl = q(['people']); if (ppl.length) { const ids = [...new Set(ppl.map(f => f.properties.n))]; shown = null; setPick(null); return show(card.reportCard(ids.map(i => S.data.people[i]).sort((a, b) => b.t - a.t)), focus); }
-  const ice = q(['ice-hit']); if (ice.length) { shown = null; setPick(null); return show(card.iceCard(S.crash.spots[ice[0].properties.n], S.crash.years), focus); }
+  const ice = q(['ice-hit']); if (ice.length) { shown = null; setPick(null); return show(card.iceCard(S.crash.spots[ice[0].properties.n], S.crash), focus); }
   const cam = q(['cams']); if (cam.length) { shown = null; setPick(null); return show(card.camCard(S.camRows[cam[0].properties.n], S), focus); }
   const shut = q(['shut']); if (shut.length) { shown = null; setPick(null); return show(card.shutCard(shut[0].properties), focus); }
   const ll = map.unproject([point.x, point.y]);
@@ -198,8 +200,15 @@ async function makeWay(still) {
     const p = await roads.plan(from, to, { snow: S.data?.snow, spots: S.crash?.spots }); if (mine !== walk) return; $('#say').classList.remove('on');
     if (p.same) { dropWay(); return say('Those two are the same place.'); }
     if (p.apart) { dropWay(); return say('No road joins those two. Vashon needs a ferry.'); }
-    S.way = { from, to, plan: p, pick: S.way && still ? S.way.pick : p.one ? 'quick' : 'easy' }; layWay(); fold(); draw(); if (!still) { trip++; if (!$('#panel').hidden) closePanel(); showWay(true); } else if (mode() === 'way') again();
+    // A place picked on the map takes the name of the street the way starts or ends on
+    for (const [k, v, l] of [['from', from, p.quick.steps], ['to', to, [...p.quick.steps].reverse()]]) if (v.blank) { const n = l.find(x => x.name && !/Unnamed|Ramp/.test(x.name))?.name; if (n) { v.name = box[k].value = 'Near ' + n; v.blank = false; } }
+    S.way = { from, to, plan: p, pick: S.way && still ? S.way.pick : p.one ? 'quick' : 'easy' }; layWay(); fold(); draw(); if (!still) { trip++; if (!$('#panel').hidden) closePanel(); showWay(true); } else if (mode() === 'way') again(); weather();
   } catch (e) { console.error(e); if (mine === walk) say('The road network did not load. Try once more.'); } finally { if (mine === walk) document.body.classList.remove('busy'); }
+}
+// In "Now", the forecast at the steepest part. It comes after the card, so a slow answer holds nothing up
+async function weather() {
+  const W = S.way, D = S.data; if (!W || !D?.live || W.sky) return; const R = W.plan[W.pick], s = R.steps[R.worst] || R.steps[0];
+  const k = await feeds.sky(s.c[Math.floor(s.c.length / 2)], D).catch(() => null); if (!k || S.way !== W || !S.data?.live) return; W.sky = { ...k, when: time.clock(k.at) }; if (mode() === 'way') again();
 }
 // The map adds this to the room it already keeps free, so only the difference is passed on
 const less = r => { const p = map.getPadding(); return { top: r.top - p.top, bottom: r.bottom - p.bottom, left: r.left - p.left, right: r.right - p.right }; };
@@ -228,6 +237,17 @@ $('#find').addEventListener('submit', async e => { e.preventDefault(); if (hot <
 ul.addEventListener('mousedown', e => e.preventDefault());
 ul.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) choose(hits[+li.id.slice(1)]); });
 $('#swap').onclick = () => { const { from: a, to: b } = ends, t = box.from.value; box.from.value = box.to.value; box.to.value = t; ends.from = b; ends.to = a; wipes(); shut(); if (a && b) makeWay(); };
+// ---- right-click or long press: From here, To here
+let askedAt = 0, spot = null;
+function ask(p, focus) {
+  const el = $('#ask'); if (!p) { el.hidden = true; spot = null; return; }
+  const ll = map.unproject([p.x, p.y]); if (!inCounty([ll.lng, ll.lat])) { ask(); return say('That is outside King County.'); }
+  const l = ['blocks', 'main'].filter(x => map.getLayer(x)), f = near(map.queryRenderedFeatures(pad({ ...p, x: p.x, y: p.y, r: 26 }), { layers: l }), ll), q = f?.properties, named = q?.n && !['Unnamed', 'Street'].includes(q.n);
+  spot = { at: [ll.lng, ll.lat], id: q?.i ?? 0, name: named ? `${q.n}${q.b ? ', ' + q.b.split(' to ')[0] : q.k ? ' ' + q.k : ''}` : 'Place on the map', blank: !named }; askedAt = Date.now(); menu(false);
+  el.innerHTML = `<p>${esc(spot.name)}</p><button data-here="from"><i>A</i>From here</button><button data-here="to"><i>B</i>To here</button>`; el.hidden = false;
+  el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, p.x + 6)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, p.y + 6)) + 'px'; if (focus) el.querySelector('button').focus();
+}
+addEventListener('resize', () => ask());
 // ---- your car
 function carButton() { const c = S.car, on = !empty(c); $('#car-b').innerHTML = `${icon('car')}<span>Car</span>`; $('#car-b').classList.toggle('set', on); $('#car-b').setAttribute('aria-label', on ? 'Your car: ' + sum(c) : 'Your car, if you like'); }
 function setCar(v) {
@@ -248,6 +268,7 @@ document.addEventListener('click', e => {
   if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
   if (b.dataset.wipe) { cur = b.dataset.wipe; setEnd(cur, null); box[cur].focus(); }
   if (b.dataset.end && shown?.p) { const p = shown.p, at = shown.at, k = b.dataset.end; setEnd(k, { at, id: p.i, name: `${p.n}${p.b ? ', ' + p.b.split(' to ')[0] : p.k ? ' ' + p.k : ''}` }); if (!S.way && !(ends.from && ends.to)) say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); }
+  if (b.dataset.here && spot) { const v = spot, k = b.dataset.here; ask(); setEnd(k, v); if (!S.way && !(ends.from && ends.to)) { if (story) hide(); say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); } return; }
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
   if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(play); else { at(S.data.from); $('#tr').value = S.t; stop(); play(); } }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
@@ -256,7 +277,7 @@ document.addEventListener('click', e => {
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
   if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
 });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#panel').hidden) closePanel(); else if ($('.tools').classList.contains('open')) { menu(false); $('#layers-b').focus(); } else if (!$('#card').hidden) closeCard(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#ask').hidden) { ask(); map.getCanvas().focus({ preventScroll: true }); } else if (!$('#panel').hidden) closePanel(); else if ($('.tools').classList.contains('open')) { menu(false); $('#layers-b').focus(); } else if (!$('#card').hidden) closeCard(); });
 function menu(on) { $('.tools').classList.toggle('open', on); $('#layers-b').setAttribute('aria-expanded', on); }
 $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
 function retheme() { S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
@@ -270,7 +291,7 @@ try {
   storms = st; S.camRows = cams; S.cams = FC(cams.map((c, n) => pt([c[1], c[2]], { n })));
   const big = ['Seattle', 'Bellevue', 'Redmond', 'Kirkland', 'Renton', 'Kent', 'Federal Way', 'Issaquah', 'Sammamish', 'Shoreline', 'Auburn', 'Woodinville', 'North Bend', 'Enumclaw'];
   S.towns = FC(places.filter(p => p[3]).map(p => pt([p[1], p[2]], { n: p[0], k: p[3], r: big.includes(p[0]) ? big.indexOf(p[0]) : 50 })));
-  S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[2] })));
+  S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[7] })).filter(f => f.properties.c));   // the same years for the whole county
   try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
   which = storms[0].id; chrome();
   map = await make(S); if (location.hostname === "localhost") window.__map = map;
@@ -279,13 +300,19 @@ try {
   const turnBy = d => map.easeTo({ bearing: Math.round((map.getBearing() + d) / 45) * 45, duration: calm.matches ? 0 : 450 });
   $('#tl-b').onclick = () => turnBy(-45); $('#tr-b').onclick = () => turnBy(45); $('#north').onclick = () => map.easeTo({ bearing: 0, duration: calm.matches ? 0 : 450 });
   const needle = () => { $('#north svg').style.transform = `rotate(${-map.getBearing()}deg)`; }; map.on('rotate', needle); needle();
-  map.on('click', e => { menu(false); hit(e.point); });
+  map.on('click', e => { menu(false); if (askedAt > Date.now() - 700) return; ask(); hit(e.point); });
+  map.on('contextmenu', e => { e.originalEvent.preventDefault(); ask(e.point); }); map.on('movestart', e => { if (e.originalEvent) ask(); });
+  // iPhones send no right-click for a long press, so it is timed here. A second finger or a moved one is a map gesture
+  let press = 0, down = null; const box = map.getCanvasContainer(), drop = () => { clearTimeout(press); press = 0; };
+  box.addEventListener('touchstart', e => { drop(); if (e.touches.length > 1) return; const r = box.getBoundingClientRect(), t = e.touches[0]; down = [t.clientX, t.clientY]; press = setTimeout(() => ask({ x: down[0] - r.left, y: down[1] - r.top }), 550); }, { passive: true });
+  box.addEventListener('touchmove', e => { const t = e.touches[0]; if (e.touches.length > 1 || Math.hypot(t.clientX - down[0], t.clientY - down[1]) > 10) drop(); }, { passive: true });
+  for (const k of ['touchend', 'touchcancel']) box.addEventListener(k, drop, { passive: true });
   map.on('mousemove', e => { const l = ['people', 'ice-hit', 'cams', 'shut', 'blocks'].filter(x => map.getLayer(x)); map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: l }).length ? 'pointer' : ''; });
   const cv = map.getCanvas(); cv.setAttribute('aria-label', 'Map. Arrow keys move it, plus and minus zoom, Enter picks the street in the middle.');
   cv.addEventListener('focus', () => $('#cross').hidden = !cv.matches(':focus-visible')); cv.addEventListener('blur', () => $('#cross').hidden = true);
-  cv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const r = cv.getBoundingClientRect(); hit({ x: r.width / 2, y: r.height / 2 }, true); } });
+  cv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const r = cv.getBoundingClientRect(); hit({ x: r.width / 2, y: r.height / 2 }, true); } if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = cv.getBoundingClientRect(); ask({ x: r.width / 2, y: r.height / 2 }, true); } });
   new ResizeObserver(() => root.style.setProperty('--deck', $('.deck').offsetHeight + 'px')).observe($('.deck'));
-  S.rec = await feeds.record();
+  [S.rec, S.latest] = await Promise.all([feeds.record(), feeds.latest()]);
   hello();
   await load(storms[0].id);
 } catch (e) { console.error(e); $('#time').innerHTML = '<div class="nowrow"><b>The map did not load. Reload the page to try again.</b></div>'; }

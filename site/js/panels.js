@@ -4,7 +4,8 @@ import { stamp, clock, day, long } from './time.js';
 import { PEOPLE, KINDS } from './people.js';
 import { wedge } from './card.js';
 import { SOURCES } from './sources.js';
-import { draw, empty, sum, pic, DRIVE, TIRES, GAP, STOP, gapIn, stopSay } from './car.js';
+import { draw, empty, sum, pic, slide, DRIVE, TIRES, GAP, gapIn, stopSay } from './car.js';
+import { levelNow } from './card.js';
 const pct = ([a, b]) => Math.round(a / b * 100);
 const head = t => `<header><h2 id="panel-h" tabindex="-1">${t}</h2><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>`;
 
@@ -30,6 +31,11 @@ export function storm(S) {
   <ol class="story">${steps(r).map(([t, i, a, b, hr]) => `<li>${icon(i)}<div><span>${hr ? stamp(t).replace(/:00/, '') + ' hour' : stamp(t)}</span><b>${a}</b><small>${b}</small></div></li>`).join('')}</ol>
   <p class="sub">This page was not public on 20 and 21 Dec 2026. Those days are rebuilt from public records.${r.live ? ` Feeds are saved since ${stamp(r.live)}, ${r.readings} reading${r.readings === 1 ? '' : 's'} so far, the last at ${stamp(r.last)}.` : ''}</p>` : '<p class="sub">The storm record did not load.</p>') + people(S) + `<button class="go two" data-panel="proof">${icon('chart')}Does the map match what happened?</button>`;
 }
+// Posts and headlines have no place on a map, so they are a count and links
+function news(S) {
+  const L = S.latest || {}, a = (L.news || []).slice(0, 5);
+  return (a.length ? `<h3>Local news</h3><ul class="press">${a.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><span>${esc(x.site)}, ${stamp(x.t)}</span></li>`).join('')}</ul>` : '') + (L.posts ? `<p class="sub">${L.posts.n} public Mastodon post${L.posts.n === 1 ? '' : 's'} about snow or ice here in the last day. <a href="https://mastodon.social/tags/seattle" target="_blank" rel="noopener">Read them there</a></p>` : '');
+}
 export function people(S) {
   const D = S.data, upto = (D?.people || []).filter(r => r.t <= S.t), n = k => upto.filter(r => r.kind === k).length;
   const last = [...upto].reverse().filter(r => r.kind !== 'depth').slice(0, 8);
@@ -38,17 +44,19 @@ export function people(S) {
     return `<li class="${p.off ? 'off' : ''}">${icon(p.icon)}<b>${p.name}</b><span>${p.off ? 'Not connected. ' + p.off : st && st.n === null ? 'Did not answer' : c + (c === 1 ? ' report' : ' reports')}</span></li>`;
   };
   return `<h3>What people reported</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}</p>
-  <div class="tiles">${['snow', 'branch', 'wires', 'depth'].map(k => `<div style="--k:${KINDS[k].color}">${icon(KINDS[k].icon, 26)}<strong>${n(k)}</strong><span>${KINDS[k].name}</span></div>`).join('')}</div>
+  <div class="tiles">${['snow', 'branch', 'wires', 'mvi', 'road', 'depth'].filter(k => k !== 'road' || D?.live).map(k => `<div style="--k:${KINDS[k].color}">${icon(KINDS[k].icon, 26)}<strong>${n(k)}</strong><span>${KINDS[k].name}</span></div>`).join('')}</div>
   <h3>Sources</h3><ul class="src">${PEOPLE.map(src).join('')}</ul>
-  <h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
+  ${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
 }
 const bars = (title, rows, note) => `<figure class="bars"><figcaption>${title}</figcaption>${rows.map(([n, v, c], i) => `<div class="bar ${i ? '' : 'hot'}" tabindex="0" aria-label="${n}: ${c ?? pct(v) + '%, ' + v[0].toLocaleString('en-US') + ' of ' + v[1].toLocaleString('en-US')}"><span>${n}</span><i><u style="width:${c ? v : pct(v)}%"></u></i><b>${c ?? pct(v) + '%'}</b>${c ? '' : `<small>${v[0].toLocaleString('en-US')} of ${v[1].toLocaleString('en-US')}</small>`}</div>`).join('')}${note ? `<p>${note}</p>` : ''}</figure>`;
 const ORDER = [['15% or more', '15 or more'], ['10 to 15%', '10 to 15'], ['5 to 10%', '5 to 10'], ['Under 5%', 'under 5']];
 function crashes(S) {
   const c = S.crash; if (!c) return '<p class="sub">The crash records did not load.</p>';
   const b = c.bins, top = Math.max(...Object.values(b).map(x => x.per1000)), s = b['15 or more'], n = v => v.toLocaleString('en-US');
-  return `<h3>Past crashes, ${c.years.join(' to ')}</h3>${bars('Crashes on snow or ice for every 1,000 on dry road, by steepness of the street', ORDER.map(([t, k]) => [t, b[k].per1000 / top * 100, `${b[k].per1000}`]), `Yes, steep streets get more of them: at 15% or more, ${s.ratio.toFixed(1)} times as many as under 5%. The range is ${s.lo.toFixed(1)} to ${s.hi.toFixed(1)}.`)}
+  return `<h3>Past crashes, ${c.years.join(' to ')}</h3>${bars('Seattle: crashes on snow or ice for every 1,000 on dry road, by steepness of the street', ORDER.map(([t, k]) => [t, b[k].per1000 / top * 100, `${b[k].per1000}`]), `Yes, steep streets get more of them: at 15% or more, ${s.ratio.toFixed(1)} times as many as under 5%. The range is ${s.lo.toFixed(1)} to ${s.hi.toFixed(1)}.`)}
   <ul class="nums"><li><strong>${s.same_height.toFixed(1)}x</strong><span>comparing only streets at the same height above sea level</span></li><li><strong>${s.no_top10.toFixed(1)}x</strong><span>with the ten worst days taken out</span></li></ul>
+  <p class="sub">The same holds outside Seattle: ${c.outside['15 or more'].ratio.toFixed(1)} times as many at 15% or more (state records, ${c.rest.join(' to ')}). The range is ${c.outside['15 or more'].lo.toFixed(1)} to ${c.outside['15 or more'].hi.toFixed(1)}, from ${c.outside['15 or more'].slick} crashes.</p>
+  <p class="sub">On the map: ${n(c.county.seattle)} on Seattle streets since ${c.years[0]}, ${n(c.county.streets)} on other streets and ${n(c.county.highways)} on highways, ${c.rest.join(' to ')}.</p>
   <p class="sub">Seattle records: ${n(c.slick)} crashes on snow or ice, ${n(c.dry)} on dry road. It does not tell you your own chance of a crash.</p><button class="go" data-layer="ice">${icon('crash')}${S.layers.ice ? 'Hide the heat map' : 'Show the heat map'}</button>`;
 }
 export function proof(S) {
@@ -65,14 +73,20 @@ export function proof(S) {
   <p class="sub">One storm, one city's requests. People near a hill may also report more.</p>`;
 }
 const pickRow = (k, title, list, on) => `<h3 id="c-${k}">${title}</h3><div class="picks n${list.length}" role="group" aria-labelledby="c-${k}">${list.map(([id, n]) => `<button data-car="${k}:${id}" aria-pressed="${on === id}">${pic[k](id)}<span>${n}</span></button>`).join('')}</div>`;
+// The room a car needs to stop, drawn in car lengths
+function slides(S) {
+  const W = S.way;
+  const R = W?.plan[W.pick], down = R ? Math.max(0, ...R.steps.map(x => x.s === null ? 0 : -x.s)) : 0, hill = down >= 3 ? down : 10, rows = [['Dry road', slide('dry')], ['Packed snow', slide('snow')], ['Ice', slide('ice')], [`Ice, ${hill}% down`, slide('ice', hill), 1]], top = Math.min(40, Math.max(22, Math.ceil(Math.min(rows[3][1], 600) / 15)));
+  const cars = f => { const n = f === Infinity ? top : Math.min(top, f / 15); return Array.from({ length: Math.ceil(n) }, (_, i) => `<i style="flex:${Math.min(1, n - i).toFixed(2)}"></i>`).join('') + (top - Math.ceil(n) > 0 ? `<s style="flex:${top - Math.ceil(n)}"></s>` : ''); };
+  return `<h3>How far you slide from 25 mph</h3><div class="slides">${rows.map(([n, f, me]) => `<div class="${me ? 'me' : ''}"><span>${n}</span><b>${f === Infinity || f > 990 ? 'It keeps sliding' : `${Math.round(f)} ft`}</b><div aria-hidden="true">${cars(f)}</div></div>`).join('')}</div><p class="cap-t">Each block is one car length. ${down >= 3 ? `${hill}% is the steepest drop on your way.` : 'Many Seattle hills are 10% or steeper.'} ${S.car?.tires && S.car.tires !== 'all' ? `All-season tires. ${TIRES.find(t => t[0] === S.car.tires)[1]}: ${stopSay(S.car)[0].toLowerCase() + stopSay(S.car).slice(1)}.` : 'All-season tires.'}</p>`;
+}
 export function car(S) {
   const c = S.car || {}, W = S.way, deep = W ? W.plan[W.pick].deep : null, gap = gapIn(c), inch = deep ?? 3;
-  const wide = v => Math.round(v / STOP.summer * 100);
-  return head('Your car') + draw(c, inch) + `<p class="cap-t">${deep == null ? 'Drawn in 3 in of snow' : `Drawn in ${deep.toFixed(1)} in, the most on your way. Estimate`}${gap && inch > gap ? `. That is deeper than the ${gap} in under the car` : ''}</p>
+  return head('Your car') + levelNow(S) + draw(c, inch) + `<p class="cap-t">${deep == null ? 'Drawn in 3 in of snow' : `Drawn in ${deep.toFixed(1)} in, the most on your way. Estimate`}${!W && gap && inch > gap ? `. That is deeper than the ${gap} in under the car` : ''}</p>
   ${pickRow('gap', 'What do you drive?', GAP, c.gap)}${pickRow('tires', 'Tires', TIRES, c.tires)}${pickRow('drive', 'Wheels that pull', DRIVE, c.drive)}
-  <h3>Room to stop on packed snow</h3><div class="stops">${TIRES.filter(t => t[0] !== 'chains').map(([id, n]) => `<div class="${c.tires === id ? 'me' : ''}"><span>${n}</span><i style="width:${wide(STOP[id])}%"></i><b>${Math.round(STOP[id] * 100)}</b></div>`).join('')}</div>${c.tires === 'chains' ? `<p class="cap-t">${stopSay(c)}, in another test.</p>` : ''}
+  ${slides(S)}
   <button class="go" data-close>${W ? 'Back to my route' : 'Done'}</button>${empty(c) ? '' : `<button class="plain" data-car="none">Forget my car</button>`}
-  <details><summary>Where the numbers come from</summary><p class="fine">All-season is 100. Rough figures from limited tests. Starting on snow, four pulling wheels had four times the pull of two at the rear, and no help with braking. That test had no front-wheel cars. Your car stays in this browser. The route and the slip level are the same for every car.</p>
+  <details><summary>Where the numbers come from</summary><p class="fine">Snow and ice: measured on a flat road. Dry road and hills: worked out from grip and slope. Winter tires slid 0 to 35% less than all-season, depending on the test. Chains gripped snow .27 against .15 for plain tires, which is about what a 12% hill takes away, so on a snowy way under 20% they take High to Medium. All-wheel drive pulled four times as hard when starting and did not help braking. Snow deeper than the room under the car, or summer tires on snow, puts the level one step up. We chose these steps. The route is the same for every car, and your car stays in this browser.</p>
   <p class="sub tests"><a href="https://public.websites.umich.edu/~umtriswt/PDF/SWT-2016-10.pdf" target="_blank" rel="noopener">Tires: University of Michigan, 2016</a><a href="https://www.wsdot.wa.gov/research/reports/fullreports/551.1.pdf" target="_blank" rel="noopener">Wheels and chains: Washington State DOT report 551.1</a></p></details>`;
 }
 export function data(S) {
@@ -81,6 +95,6 @@ export function data(S) {
   return head('About the data') + `<p class="warn">${icon('info')}<span>Made from public records, with no promise that it is right. Look at the road itself, and follow the city's and county's own notices.</span></p>
   <p class="sub">${D?.live ? `Read ${stamp(D.to)}` : 'Live feeds are read when you press Now.'}</p>
   <ul class="terms">${SOURCES.map(s => `<li><h3>${s.name}</h3><p>${s.use}</p><blockquote>${esc(s.terms)}</blockquote><p class="m"><a href="${esc(s.url)}" rel="noopener" target="_blank">Terms or source</a><span>${when(s)}</span></p></li>`).join('')}</ul>
-  <h3>Not connected</h3><ul class="src">${[['X', 'Needs a key'], ['Reddit', 'Needs a key'], ['SeeClickFix', 'Its rules turned our reader away'], ['Bluesky and Mastodon', 'Posts carry no place'], ['Renton, Sammamish, Issaquah, Shoreline and others', 'No plow route file found']].map(([a, b]) => `<li class="off">${icon('key')}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
+  <h3>Not connected</h3><ul class="src">${[['X', 'Needs a key'], ['Reddit', 'Needs a key'], ['SeeClickFix', 'Its rules turned our reader away'], ['Bluesky', 'Its public search turned our reader away'], ['Renton, Sammamish, Issaquah, Shoreline and others', 'No plow route file found']].map(([a, b]) => `<li class="off">${icon('key')}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
   <h3>Left out to keep the map quick</h3><p class="sub">Highways and ramps (routes do use them), alleys, walkways, parking lots, and heights finer than half a metre.</p>`;
 }

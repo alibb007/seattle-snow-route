@@ -13,8 +13,12 @@ export const empty = c => !c || !(c.drive || c.tires || c.gap);
 export const gapIn = c => GAP.find(g => g[0] === c?.gap)?.[2];
 const has = (list, id) => list.find(x => x[0] === id)?.[1];
 export const sum = c => [has(GAP, c?.gap), c?.tires && has(TIRES, c.tires) + (c.tires === 'chains' ? '' : ' tires'), c?.drive && (c.drive === 'four' ? 'all-wheel drive' : has(DRIVE, c.drive).toLowerCase() + '-wheel drive')].filter(Boolean).join(', ');
-// What the tires do to the room to stop, in a few words
-export const stopSay = c => !c?.tires ? '' : c.tires === 'all' ? 'The usual room to stop' : c.tires === 'chains' ? 'About 44% less room to stop than plain tires' : `About ${Math.round(Math.abs(STOP[c.tires] - 1) * 100)}% ${STOP[c.tires] < 1 ? 'less' : 'more'} room to stop`;
+// What the tires do, in a few words. Winter: three tests in that report and the Michigan one gave 0, 25 and 35% less than all-season.
+export const stopSay = c => ({ summer: 'Slides about 30% farther than all-season', all: 'The usual slide on snow', winter: 'Slides 0 to 35% less, tests disagree', chains: 'Slides about 44% less than plain tires' })[c?.tires] || '';
+// How far a car slides from 25 mph. Snow and ice: all-season tires on a flat road, WSDOT WA-RD 551.1, table 16 (Fairbanks). Dry road: worked out from an ordinary grip of .7.
+// A hill takes its steepness off the grip: feet = mph squared / (30 x (grip - slope)).
+const GRIP = { dry: .7, snow: 625 / 30 / 63.6, ice: 625 / 30 / 128.6 };
+export const slide = (on, slope = 0) => { const g = GRIP[on] - slope / 100; return g <= .01 ? Infinity : 625 / 30 / g; };
 
 const BODY = {
   low: { shell: 'M8 58c-3-1-4-4-4-8 0-9 4-13 14-15l34-6C68 15 80 9 102 9h14c18 0 30 5 45 19l28 4c12 2 17 8 17 18 0 5-1 8-5 8z', sill: 'M5 49h200c0 5-1 8-4 9H8c-2-1-3-4-3-9z', glass: 'M62 29C74 19 84 15 99 15v14zM105 15h11c13 0 23 4 34 14h-45z', line: 'M102 30v19M24 40h170', lamp: 'M192 37c6 1 10 3 12 7h-9c-3 0-4-3-3-7z', tail: 'M7 40c2-2 5-3 9-3v6H6z', wheels: [48, 163] },

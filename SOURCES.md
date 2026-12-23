@@ -6,8 +6,9 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 |---|---|---|---|
 | City of Seattle, streets and plow layers | Steepness, routes, plow positions | "The City of Seattle makes no representation or warranty as to its accuracy" (no licence text on the route and plow layers) | [open data](https://data-seattlecitygis.opendata.arcgis.com/) |
 | City of Seattle, collisions (SDOT, all years) | Past crashes: date, road surface, place, how many hurt. No case number and nothing about people | "The City of Seattle makes no representation or warranty as to its accuracy, and in particular, its accuracy as to labeling, dimensions, contours, property boundaries, or placement or location of any map feature thereof." | [collisions](https://data-seattlecitygis.opendata.arcgis.com/datasets/SeattleCityGIS::sdot-collisions-all-years/about) |
+| State crash reports, 2018 to 2023 | Past crashes outside Seattle and on every highway: date, road surface, place, how many hurt | "makes no warranty as to the accuracy of these data". Read from a public copy kept by an engineering firm, David Evans and Associates, because the state's own portal leaves out the road surface | [table](https://services.arcgis.com/gfpXnknjcY6QHKhU/arcgis/rest/services/COVI0012_Crashes_2019to2023/FeatureServer) |
 | Seattle service requests | Snow and ice, branches | "Public Domain" | [5ngg-rpne](https://data.seattle.gov/d/5ngg-rpne) |
-| Seattle Fire 911 | Wires down | "Public Domain" | [kzjm-xkqj](https://data.seattle.gov/d/kzjm-xkqj) |
+| Seattle Fire 911 | Wires down, crash calls | "Public Domain" | [kzjm-xkqj](https://data.seattle.gov/d/kzjm-xkqj) |
 | King County GIS | Streets, the road network for routes, routes, plows, closures, cameras, shapes | "Any sale of this map or information on this map is prohibited except by written permission of King County." | [terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) |
 | King County Metro | Number of snow notices | The page must show: "Transit scheduling, geographic, and real-time data provided by permission of King County" | [terms](https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps) |
 | City of Redmond | Routes, plows, cameras | No terms found | [service](https://gis.redmond.gov/arcgis/rest/services/SnowPlow/SnowRoutes/MapServer) |
@@ -17,15 +18,18 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | City of Burien | Routes | No terms found | [service](https://services6.arcgis.com/pZ4CUxkTrr0NFJXS/arcgis/rest/services/Snow_Plowing_Routes/FeatureServer) |
 | Iowa Environmental Mesonet | Snow reports | "in the public domain and may be used freely by anyone for any lawful purpose" | [disclaimer](https://mesonet.agron.iastate.edu/disclaimer.php) |
 | CoCoRaHS | Snow measurements | Creative Commons Attribution 4.0 | [data usage](https://www.cocorahs.org/Content.aspx?page=DataUsage) |
-| National Weather Service | Warnings | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
+| National Weather Service | Warnings, hourly forecast | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
 | US Geological Survey | Heights | "considered to be in the U.S. Public Domain" | [credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) |
 | Seattle City Light, Puget Sound Energy | Totals only | No terms found | [City Light](https://www.seattle.gov/city-light/outages), [PSE](https://www.pse.com/outage/outage-map) |
 | Washington State DOT | Camera pictures | "Copyright WSDOT © 2026"; no sentence found about showing the pictures | [traffic services](https://wsdot.wa.gov/traffic/api/) |
+| Washington State DOT, road alerts | Trees down, crashes, closures on state roads | No terms found | [service](https://data.wsdot.wa.gov/arcgis/rest/services/TravelInformation/TravelInfoRoadAlerts/FeatureServer) |
+| Local news feeds | Title, time and link of eight sites' winter stories | Each site keeps its own rights | listed in `tools/snapshot.py` |
+| Mastodon | A count of public posts | Public timeline, read without an account | [timelines](https://docs.joinmastodon.org/methods/timelines/) |
 | MapLibre GL, Overpass | Map drawing, lettering | BSD 3-Clause; SIL Open Font License 1.1 (both files are in `site/`) | [MapLibre](https://github.com/maplibre/maplibre-gl-js) |
 
 ## Ask before going public
 
-- **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (README, step 1).
+- **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (README, How it runs).
 - **Bellevue and King County:** fine for a free page with no sales. No adverts and no paid version without their written yes.
 - **WSDOT, Redmond, Burien, City Light, PSE:** no sentence that allows or forbids. A short e-mail to each would settle it.
 
@@ -35,9 +39,10 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 |---|---|
 | X, Reddit | Need a key. An adapter is ready in `tools/people_sources.py`; the page says "Not connected" |
 | SeeClickFix | Answered 403 to our reader. Left alone. Its data is CC BY-NC-SA 3.0 |
-| Bluesky, Mastodon | Public, but posts carry no place |
+| Bluesky | Its public search answered 403 to our reader. Left alone |
 | Bellevue cameras | 235 cameras, all video or a web page, no still picture |
-| Statewide crash files | Copies kept by a private firm, with no terms. Crashes are shown for Seattle only |
+| State crash portal | Gives date and place, not the road surface. Used to check the copy: 34,847 of 34,848 crashes in 2019 are in both, about 1 m apart |
+| Seattle road temperature | Its newest row is from June 2026 |
 | Seattle plow map | Answers, but had no rows on 22 December. Its record of this storm is gone |
 | Kirkland vehicle feed | Shows vehicle numbers. Never used |
 | PSE, Metro alerts | A web page may not read them directly, so only the 15-minute saver can |

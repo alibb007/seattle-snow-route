@@ -1,4 +1,4 @@
-"""Step 10. Past crashes on snow or ice in Seattle, and whether they sit on hills. Usage: build_crashes.py <work folder> <site/data>
+"""Step 10. Past crashes on snow or ice in the county, and whether they sit on hills. Usage: build_crashes.py <work folder> <site/data>
 Dry-road crashes are the yardstick: they show where people drive and crash anyway. Without them busy streets would look slippery."""
 import json, sys, time, collections, math
 import numpy as np
@@ -51,9 +51,50 @@ for n, g in G.items():
 lo = R[:, 1] < 5; res['under 5'] = dict(slick=int((slick & lo).sum()), dry=int((dry & lo).sum()), ratio=1)
 for v in res.values(): v['per1000'] = round(1000 * v['slick'] / v['dry'], 1)
 years = [time.gmtime(R[slick, 4].min()).tm_year, time.gmtime(R[:, 4].max()).tm_year]; spots = {}
+SLICK = ('Ice', 'Snow/Slush'); Y0, Y1 = 2018, 2023   # the years the state file covers: the heat map uses these for everyone, so 22 years of Seattle do not outshine 6 years elsewhere
+def add(at, hurt, year, blocks, kind):   # kind 0 Seattle street, 1 street outside Seattle, 2 highway
+    s = spots.setdefault((*(round(v, 5) for v in at[:2]), kind), [0, 0, 0, sorted(blocks), 0]); s[0] += 1; s[1] += bool(hurt); s[2] = max(s[2], year); s[4] += Y0 <= year <= Y1
 for i, f in enumerate(C):
     p = f['properties']
-    if p['ROADCOND'] not in ('Ice', 'Snow/Slush') or i not in near: continue
-    k = tuple(round(v, 5) for v in f['geometry']['coordinates'][:2]); s = spots.setdefault(k, [0, 0, 0, sorted({B[j]['id'] for j in near[i]})]); s[0] += 1; s[1] += 1 if (p['INJURIES'] or 0) + (p['SERIOUSINJURIES'] or 0) + (p['FATALITIES'] or 0) else 0; s[2] = max(s[2], time.gmtime(p['INCDATE'] / 1000).tm_year)
-json.dump({'years': years, 'slick': int(slick.sum()), 'dry': int(dry.sum()), 'days': len(storm), 'bins': res, 'spots': [[*k, *v] for k, v in sorted(spots.items())]}, open(f'{OUT}/crashes.json', 'w'), separators=(',', ':'))
-print(years, len(spots), 'places', sum(v[0] for v in spots.values()), 'crashes')
+    if p['ROADCOND'] in SLICK and i in near: add(f['geometry']['coordinates'], (p['INJURIES'] or 0) + (p['SERIOUSINJURIES'] or 0) + (p['FATALITIES'] or 0), time.gmtime(p['INCDATE'] / 1000).tm_year, {B[j]['id'] for j in near[i]}, 0)
+# ---- the rest of the county and every highway, from the state's reports
+A = [b for b in map(json.loads, open(f'{W}/blocks.ndjson'))]; TA = STRtree([LineString([(x * KX, y * KY) for x, y in b['g']]) for b in A])
+hw = []
+for x in json.load(open(f'{W}/network.json')):
+    p, g = x['properties'], x['geometry']; k = p['CFCC_ID'] or ''
+    if 'Ramp' in (p['FULLNAME_L'] or '') or k == 'A63' or p['KC_FCC_ID'] == 'F' or k in ('A15', 'A1'): hw += [LineString([(v[0] * KX, v[1] * KY) for v in l]) for l in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates'])]
+TH = STRtree(hw); city = collections.defaultdict(list); cut = collections.Counter(); SR = []
+for f in C: city[time.strftime('%Y-%m-%d', time.gmtime(f['properties']['INCDATE'] / 1000))].append((f['geometry']['coordinates'][0] * KX, f['geometry']['coordinates'][1] * KY))
+for f in json.load(open(f'{W}/crashes_state.json')):
+    p = f['properties']; c = p['ROADWAY_SURFACE_CONDITION']
+    if c not in SLICK + ('Dry',) or not f['geometry']: continue
+    x, y = f['geometry']['coordinates'][0] * KX, f['geometry']['coordinates'][1] * KY; q = Point(x, y); wet = c in SLICK
+    if p['CITY'] == 'Seattle' and p['JURISDICTION'] != 'State Route': cut['Seattle street: the city has it', wet] += 1; continue
+    if any(math.hypot(a - x, b - y) < 60 for a, b in city[p['DATE'][:10]]): cut['already in the city file', wet] += 1; continue
+    j = [int(v) for v in TA.query(q, predicate='dwithin', distance=15)]; h = TH.query_nearest(q, max_distance=40, return_distance=True)[1]; h = float(h[0]) if len(h) else 99
+    d = min((TA.geometries[v].distance(q) for v in j), default=99)
+    if p['JURISDICTION'] == 'State Route' and h < 40 and h <= d + 5: kind, j = 2, []
+    elif not j: cut['no street within 50 ft', wet] += 1; continue
+    elif any(A[v]['c'] == 0 for v in j): cut['on a Seattle block, not in the city file', wet] += 1; continue
+    else: kind = 1
+    cut[('street', 'highway')[kind - 1], wet] += 1
+    if kind == 1:
+        s = [A[v]['s'] for v in j if A[v]['s'] is not None]
+        if s: SR.append((wet, max(s), np.mean([A[v]['e'] for v in j]), max(A[v]['m'] for v in j), int(p['DATE'][:4]) * 400 + time.strptime(p['DATE'][:10], '%Y-%m-%d').tm_yday))
+    if wet: add(f['geometry']['coordinates'], (p['F__INJ'] or 0) + (p['F__FAT'] or 0), int(p['DATE'][:4]), {A[v]['id'] for v in j}, kind)
+for k, v in sorted(cut.items()): print(k[0], 'slick' if k[1] else 'dry', v)
+# the same question asked again where the first answer did not come from
+Q = np.array(SR, float); ws = Q[:, 0] == 1; low = Q[:, 1] < 5; out = {}; dq = np.unique(Q[ws, 4])
+for n, a, b in (('5 to 10', 5, 10), ('10 to 15', 10, 15), ('15 or more', 15, 99)):
+    g = (Q[:, 1] >= a) & (Q[:, 1] < b); base = (~ws & g).sum() / (~ws & low).sum(); sg = np.bincount(np.searchsorted(dq, Q[ws & g, 4]), minlength=len(dq)); sl = np.bincount(np.searchsorted(dq, Q[ws & low, 4]), minlength=len(dq))
+    boot = [sg[k].sum() / sl[k].sum() / base for k in rng.integers(0, len(dq), (4000, len(dq)))]; u = v = 0
+    for x, y in zip((-99, 100, 200, 300, 400, 500), (100, 200, 300, 400, 500, 9999)):
+        for main in (0, 1):
+            k = (Q[:, 2] >= x) & (Q[:, 2] < y) & (Q[:, 3] == main); a1, d1, c1, d0 = (int((k & z).sum()) for z in (ws & g, ~ws & g, ws & low, ~ws & low)); t = a1 + d1 + c1 + d0
+            if t: u += a1 * d0 / t; v += d1 * c1 / t
+    out[n] = dict(slick=int((ws & g).sum()), dry=int((~ws & g).sum()), ratio=round(sg.sum() / sl.sum() / base, 2), lo=round(float(np.percentile(boot, 2.5)), 2), hi=round(float(np.percentile(boot, 97.5)), 2), same_height=round(u / v, 2)); print('outside Seattle', n, out[n])
+out['under 5'] = dict(slick=int((ws & low).sum()), dry=int((~ws & low).sum()), ratio=1); print('outside Seattle under 5', out['under 5'])
+n = [sum(v[0] for k, v in spots.items() if k[2] == i) for i in (0, 1, 2)]
+json.dump({'years': years, 'rest': [Y0, Y1], 'slick': int(slick.sum()), 'dry': int(dry.sum()), 'days': len(storm), 'county': {'seattle': n[0], 'streets': n[1], 'highways': n[2]}, 'bins': res, 'outside': out,
+           'spots': [[k[0], k[1], *v[:4], k[2], v[4]] for k, v in sorted(spots.items())]}, open(f'{OUT}/crashes.json', 'w'), separators=(',', ':'))
+print(years, len(spots), 'places', n, 'crashes; heat map', sum(v[4] for v in spots.values()))

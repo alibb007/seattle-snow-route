@@ -63,7 +63,7 @@ print('plow', collections.Counter(p[0] for p in plow.values()));
 BY = {str(b['id']): b['g'] for b in B}   # {source: [[block id, time, [lon, lat, lon, lat, ...]], ...]}
 save('plows', {src: [[int(k), v[1], [round(z, 5) for p in BY[k] for z in p[:2]]] for k, v in plow.items() if v[0] == src] for src in ('red', 'kc', 'kir', 'sea')})
 q = J('requests'); K = q['kinds']; keep = {K.index('Snow and Ice'): 'snow', K.index('Vegetation Near Power Lines'): 'branch'}
-save('reports', {'city': [[keep[k], t, x, y] for k, t, x, y in q['rows'] if k in keep] + [['wires', t, x, y] for t, x, y in J('wires_down')], 'closures': J('closures_kc'), 'power': J('power')})
+save('reports', {'city': [[keep[k], t, x, y] for k, t, x, y in q['rows'] if k in keep] + [['wires', t, x, y] for t, x, y in J('wires_down')] + [['mvi', t, x, y] for t, x, y in J('crash_calls')], 'closures': J('closures_kc'), 'power': J('power')})
 
 # 4. proof. "By a steep block" = any block of 10% or more within 100 m of the point.
 def near(x, y, r=100):

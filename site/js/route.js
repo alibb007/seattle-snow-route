@@ -58,20 +58,23 @@ export function extra(slope, deep) {
   const s = Math.abs(slope); if (slope === NO || s <= 4) return 0;
   return 1.95 * ((s - 4) / 6) ** 2 * (deep == null ? 1 : .6 + Math.min(deep, 6) / 3);
 }
+const gap = (p, a, b) => { if (Math.abs(p[0] - a[0]) > .02 && Math.abs(p[0] - b[0]) > .02) return 1; const ax = (a[0] - p[0]) * 75.2, ay = (a[1] - p[1]) * 111.2, dx = (b[0] - a[0]) * 75.2, dy = (b[1] - a[1]) * 111.2, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0; return Math.hypot(ax + t * dx, ay + t * dy); };
 export function describe(G, path, snow, spots) {
-  const o = { path, steps: [], coords: [], m: 0, sec: 0, steep: 0, steepM: 0, worst: null, deep: null, plowM: 0, streetM: 0, fileM: 0, seaM: 0, crashes: 0, spots: [], unknownM: 0, blocks: new Set(), via: [] }, len = new Map();
+  const o = { path, steps: [], coords: [], m: 0, sec: 0, steep: 0, steepM: 0, worst: null, deep: null, plowM: 0, streetM: 0, fileM: 0, seaM: 0, crashes: 0, spots: [], fast: [], unknownM: 0, blocks: new Set(), via: [] }, len = new Map();
   let start = path.length ? (path[0][1] ? G.b : G.a)[path[0][0]] : 0; o.profile = [[0, G.nz[start]]];
   path.forEach(([e, back], n) => {
     const d = G.len[e] / 10, s = G.slope[e] === NO ? null : back ? -G.slope[e] : G.slope[e], to = back ? G.a[e] : G.b[e], c = line(G, e, back), inch = inches(G, snow, e), kind = G.flag[e] & 3;
     o.steps.push({ s, d, at: o.m, c, inch, name: G.names[G.name[e]], block: G.block[e], z: G.nz[to] }); o.coords.push(...(n ? c.slice(1) : c));
     if (s === null) o.unknownM += d; else { if (Math.abs(s) >= 10) o.steepM += d; if (Math.abs(s) > o.steep || o.worst === null) { o.steep = Math.abs(s); o.worst = n; } }
+    if (kind > 1) o.fast.push(c);
     if (kind < 2 && G.block[e]) { o.streetM += d; if (G.flag[e] & 16) o.fileM += d; if (G.flag[e] & 32) o.seaM += d; if (G.flag[e] & 8) o.plowM += d; }
     if (inch != null) o.deep = Math.max(o.deep ?? 0, inch); if (G.block[e]) o.blocks.add(G.block[e]);
     o.m += d; o.sec += seconds(G, e) + (n && kind < 2 && G.first[(back ? G.b : G.a)[e] + 1] - G.first[(back ? G.b : G.a)[e]] > 2 ? 4 : 0); o.profile.push([o.m, G.nz[to]]);
     const nm = G.names[G.name[e]].replace(/ (Fwy|Expy)$/, ''); if (nm && !/Ramp|Unnamed/.test(nm)) len.set(nm, (len.get(nm) || 0) + d);
   });
   o.via = [...len].sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
-  if (spots) for (const p of spots) if (p[5].some(b => o.blocks.has(b))) { o.crashes += p[2]; o.spots.push(p); }
+  // A crash counts when it touched a block on the way, or for a highway, when it sits within 130 ft of it, either direction
+  if (spots) for (const p of spots) if (p[6] === 2 ? o.fast.some(c => c.some((q, i) => i && gap(p, c[i - 1], q) < .04)) : p[5].some(b => o.blocks.has(b))) { o.crashes += p[2]; o.spots.push(p); }
   return o;
 }
 export async function plan(from, to, { snow, spots } = {}) {

@@ -10,7 +10,7 @@ def both(a, b): return [json.loads(x) for x in dict.fromkeys(json.dumps(r) for r
 def save(n, d): (out / f'{n}.json').write_text(json.dumps(d, separators=(',', ':'))); print(n, len(d))
 for k in ('kc_trucks', 'redmond_trucks', 'kirkland', 'seattle_trucks'): one = lambda r: [[0, *x[1:]] for x in r] if k == 'redmond_trucks' else r; save('raw_' + k, both(one(had('raw_' + k, [])), one(rows(k))))   # Redmond's first column once told trucks apart; the saver writes 0
 o = had('requests', {'kinds': [], 'rows': []}); q = both([[o['kinds'][r[0]], *r[1:]] for r in o['rows']], rows('requests')); kinds = list(dict.fromkeys(['Snow and Ice', 'Vegetation Near Power Lines'] + [r[0] for r in q])); save('requests', {'kinds': kinds, 'rows': [[kinds.index(r[0]), *r[1:]] for r in q]})
-save('wires_down', both(had('wires_down', []), rows('wires_down')))
+save('wires_down', both(had('wires_down', []), rows('wires_down'))); save('crash_calls', both(had('crash_calls', []), rows('crash_calls')))
 save('snow_reports', both(had('snow_reports', []), [dict(zip(('t', 'in', 'lon', 'lat', 'place', 'county', 'by'), r)) for r in rows('snow_reports')]))
 c = {}
 for i, name, s, e, why, line in rows('closures'): x = c.setdefault(i, {'name': name, 'start': s, 'end': None, 'reason': why, 'lines': []}); x['end'] = e or x['end']; x['lines'] += [line] if line not in x['lines'] else []
