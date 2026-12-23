@@ -87,7 +87,7 @@ function at(t) {
 // The first 14 hours, when the lowlands got their snow, take most of the time; the rest goes by quickly
 const LONG = 26000, QUICK = .62;
 function play(again_) {
-  const D = S.data, first = Math.min(14 * 3600, (D.to - D.from) / 2); if (again_ || S.t >= D.to - 1) at(D.from);
+  const D = S.data; if (!D) return; const first = Math.min(14 * 3600, (D.to - D.from) / 2); if (again_ || S.t >= D.to - 1) at(D.from);
   // From the beginning, show the whole county: the mountains and the lowlands tell different stories
   if (again_ && !S.tilt) map.fitBounds([[-122.5, 47.22], [-121.33, 47.77]], { padding: small.matches ? { top: 190, bottom: 120, left: 0, right: 0 } : { top: 150, bottom: 110, left: 40, right: 110 }, duration: calm.matches ? 0 : 1500 });
   if (small.matches && story) hide(); else if (story) { $('#card').hidden = true; document.body.classList.remove('has-card'); }
@@ -101,7 +101,7 @@ function play(again_) {
   playing = setInterval(tick, beat); if (!calm.matches) show_.start(map, D, () => S.t, () => S.theme === 'dark'); else document.body.classList.add('playing'); tick();
   $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Pause');
 }
-function stop(end) { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(end); if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
+function stop(end) { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(end); if (!end) { document.body.classList.remove('playing'); if (small.matches) show_.hide(); } if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
 
 async function load(id) {
   stop(); show_.hide(); which = id; const mine = id;
@@ -286,7 +286,7 @@ document.addEventListener('click', e => {
   if ('play' in b.dataset) { closePanel(); if (S.way) closeCard(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
   if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); if (b.dataset.layer === 'cams' && S.layers.cams && map.getZoom() < 11) say('Zoom in to see the cameras.'); }
-  if ('tilt' in b.dataset) { S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
+  if ('tilt' in b.dataset) { if (!map) return; S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));
   if (b.dataset.go) { const [x, y] = b.dataset.go.split(',').map(Number); if (small.matches) closePanel(); go([x, y], 16, +b.dataset.id || 0); }
 });
@@ -326,7 +326,7 @@ try {
   cv.addEventListener('focus', () => $('#cross').hidden = !cv.matches(':focus-visible')); cv.addEventListener('blur', () => $('#cross').hidden = true);
   cv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const r = cv.getBoundingClientRect(); hit({ x: r.width / 2, y: r.height / 2 }, true); } if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = cv.getBoundingClientRect(); ask({ x: r.width / 2, y: r.height / 2 }, true); } });
   new ResizeObserver(() => root.style.setProperty('--deck', $('.deck').offsetHeight + 'px')).observe($('.deck'));
+  hello();   // before the feeds: a slow one must not hold up the first card
   [S.rec, S.latest] = await Promise.all([feeds.record(), feeds.latest()]);
-  hello();
   await load(storms[0].id);
 } catch (e) { console.error(e); $('#time').innerHTML = '<div class="nowrow"><b>The map did not load. Reload the page to try again.</b></div>'; }

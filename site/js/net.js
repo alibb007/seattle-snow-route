@@ -4,7 +4,9 @@ export async function json(url, ms = 20000) {
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
-export const once = url => { if (!kept.has(url)) kept.set(url, json(url).catch(e => { kept.delete(url); throw e; })); return kept.get(url); };
+// The page's own files: one more try when the connection drops
+const again = url => json(url).catch(() => new Promise(r => setTimeout(r, 600)).then(() => json(url)));
+export const once = url => { if (!kept.has(url)) kept.set(url, again(url).catch(e => { kept.delete(url); throw e; })); return kept.get(url); };
 export async function unzip(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(String(r.status));

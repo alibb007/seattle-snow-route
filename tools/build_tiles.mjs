@@ -11,7 +11,7 @@ const fc = features => ({type: 'FeatureCollection', features}), o = {extent: 409
 const base = JSON.parse(fs.readFileSync(`${work}/base.json`));
 const idx = (f, z, t = 3) => geojsonvt(f, {...o, maxZoom: z, indexMaxZoom: 5, tolerance: t});
 const steep = idx(fc(rows.filter(b => b.s >= 8 || b.m).map(slim)), 11), full = idx(fc(rows.map(feat)), 13, 2);
-const land = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, idx(v, 13, 3)]));
+const land = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, idx(v, 13, k === 'water' ? 0 : 3)]));   // smoothing water further makes river banks cross, and the map then fills land as a lake
 const B = [-122.56, 47.06, -121.05, 47.80], X = (l, z) => Math.floor((l + 180) / 360 * 2 ** z), Y = (a, z) => Math.floor((1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * 2 ** z);
 let n = 0, total = 0, big = 0; const have = [];
 for (let z = 8; z <= 13; z++) for (let x = X(B[0], z); x <= X(B[2], z); x++) for (let y = Y(B[3], z); y <= Y(B[1], z); y++) {
