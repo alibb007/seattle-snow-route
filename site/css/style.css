@@ -208,22 +208,37 @@ blockquote { margin: 6px 0; font-size: 15px; color: var(--ink2); } blockquote::b
 @media (min-width: 900px) and (max-width: 1700px) { .has-panel:not(:has(.side-l)) .foot { visibility: hidden; } }
 @media (min-width: 900px) and (max-height: 700px) { .zoom { right: 116px; top: 16px; } }
 
+.ph.ph { display: none; } #legend u, #credit u { text-decoration: none; } #credit s { display: none; }
+/* Phones: the search on top, one row of buttons at the bottom, one sheet between them at a time */
 @media (max-width: 899px) {
-  .deck { left: 8px; right: 8px; top: 8px; width: auto; padding: 8px; gap: 6px; grid-template-columns: 1fr; }
-  .brand h1 { font-size: 20px; } .brand img { width: 28px; height: 28px; } .brand { margin-bottom: -4px; }
-  .tools { right: 8px; top: calc(var(--deck, 250px) + 16px); padding: 4px; width: 70px; } .tools > :is(button, a) { min-height: 52px; font-size: 14px; }
-  .zoom { right: 8px; top: calc(var(--deck, 250px) + 196px); grid-template-columns: 44px; width: 70px; justify-content: center; } #zin, #zout, #tl-b, #tr-b, #north { display: none; } .has-way:not(.editing) .deck, .has-card .brand { display: none; } .has-card .tools > :is(button, a):not(#layers-b, [data-tilt]) { display: none; }
-  .foot { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  #legend { justify-self: start; padding: 7px 10px; gap: 4px 16px; display: flex; flex-wrap: wrap; } .lg b { font-size: 13px; } .lg li { width: 30px; }
-  #credit { justify-self: start; }
-  #card { left: 0; right: 0; width: auto; top: auto; bottom: 0; max-height: 52dvh; border-radius: 18px 18px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-  .has-card .foot, .has-card .zoom { visibility: hidden; }
+  :root { --bar-h: calc(64px + env(safe-area-inset-bottom)); }
+  .deck { left: 10px; right: 10px; top: 10px; width: auto; padding: 10px 12px 12px; gap: 8px; }
+  .brand h1 { font-size: 19px; } .brand img { width: 26px; height: 26px; } .pages { display: none; }
+  .has-way:not(.editing) .deck { display: none; }
+  .tools { inset: auto 0 0; width: auto; height: var(--bar-h); padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); border-radius: 0; grid-template-columns: repeat(5, 1fr); gap: 4px; box-shadow: 0 -1px 0 var(--line); z-index: 5; }
+  .tools > :is(button, a) { min-height: 0; font-size: 14px; color: var(--ink); } .tools > .ph.ph { display: grid; }
+  .tools > :is(button, a):hover { background: none; } .tools > :is([aria-pressed=true], [aria-expanded=true]):is(button, :hover) { background: var(--on); color: var(--on-ink); }
+  .open #layers { right: auto; left: 10px; top: auto; bottom: calc(100% + 10px); }
+  .zoom { right: 10px; top: calc(var(--deck, 180px) + 22px); padding: 2px; grid-template-columns: 44px; } #zin, #zout, #tl-b, #tr-b, #north { display: none; }
+  .foot { left: 10px; right: 10px; bottom: calc(var(--bar-h) + 10px); grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); pointer-events: auto; }
+  .foot > section, #credit { background: none; box-shadow: none; padding: 0 !important; }
+  #legend { justify-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; } .lg b { font-size: 14px; } .lg li { width: auto; flex: 1; } .lg.two { grid-column: 1 / -1; } #legend u, #credit u { display: none; } #credit s { display: inline; text-decoration: none; }
+  #time.now:has(#again) :is(.nowrow, p, li + li) { display: none; } #time.now ul { margin: 0; }
+  #credit { justify-self: start; order: 3; }
+  #card { left: 0; right: 0; width: auto; top: auto; bottom: var(--bar-h); max-height: calc(56dvh - 32px); border-radius: 20px 20px 0 0; padding: 18px 18px 24px; }
+  #card h2 { font-size: 22px; } #card .ends { font-size: 16px; line-height: 1.35; padding: 0; } .ends span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #card header { align-items: center; } #card header > div { min-width: 0; flex: 1; } #card .chg { margin: 0; } #card header .ib { margin: 0 -8px 0 0; }
+  #card > :is(.verdict, .ways) { margin-top: 14px; } #card > :is(.drive, .trio, .ride, details, .prof) { margin-top: 24px; }
+  #card .ride { overflow: hidden; } #card .ride > svg { margin: -34px 0 -16px; }
+  .dv-sign { padding: 6px 10px 4px; } .dv-sign b { font-size: 15px; }
+  .has-card :is(.foot, .zoom) { visibility: hidden; }
   #show { left: 8px; right: 8px; top: 8px; width: auto; padding: 8px 14px 10px; gap: 8px; } .beat { grid-template-columns: 40px 1fr; gap: 10px; min-height: 118px; } .beat > i { width: 40px; height: 40px; border-radius: 12px; } .beat h2 { font-size: 21px; } .beat p { font-size: 16px; margin-top: 4px; } .beat small { margin-top: 3px; } .when-now { font-size: 17px; }
   #show .men svg { height: 58px; } #show .men b { font-size: 18px; } #show .men span { white-space: nowrap; font-size: 13px; } .after { display: none; } .done .after { display: block; } .done .men { display: none; }
-  .playing .foot { visibility: visible !important; }
+  .playing .foot { visibility: visible !important; bottom: max(10px, env(safe-area-inset-bottom)); }
   #panel, #panel.side-l { inset: 0; width: auto; border-radius: 0; }
 }
-@media (min-width: 600px) and (max-width: 899px) { #card { left: 8px; right: 8px; } }
+@media (max-width: 599px) { #panel .big { display: block; } #panel .big span { display: block; margin-top: 6px; } }
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) { #card { left: 8px; right: 8px; } }
+@media (max-width: 899px) and (max-height: 500px) { .deck { right: auto; width: 340px; } .foot { left: 360px; } .zoom { display: none; } #card { left: 360px; max-height: calc(100dvh - var(--bar-h) - 10px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 .sub > a:only-child { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 .press li a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -247,3 +262,4 @@ blockquote { margin: 6px 0; font-size: 15px; color: var(--ink2); } blockquote::b
 @media (min-width: 900px) and (max-height: 760px) { .beat { min-height: 150px; } .done .men { display: none; } .after { display: none; } .done .after { display: block; } }
 
 .rules.legal { grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+@media (min-width: 900px) and (max-height: 560px) { .foot { right: 116px; } #legend, #time { display: none; } .playing #time { display: grid; } }

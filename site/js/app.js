@@ -43,7 +43,7 @@ function chrome() {
 function legend() {
   const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
-    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>${S.data.carry ? 'Snow that fell ' + S.data.carry : 'Snow estimate'}, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
+    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>${S.data.carry ? 'Snow<u> that fell</u> ' + S.data.carry : 'Snow estimate'}, in<u>ches</u></b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
     + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
 }
 // ---- time in the storm
@@ -211,7 +211,7 @@ function hit(point, focus, r = 9) {
 const lines = g => g.type === 'LineString' ? [g.coordinates] : g.coordinates;
 function near(fs, ll) { let b = null; for (const f of fs) for (const l of lines(f.geometry)) for (let i = 1; i < l.length; i++) for (let k = 0; k <= 4; k++) { const x = l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 4, y = l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / 4, d = km(ll.lng, ll.lat, x, y); if (!b || d < b[0]) b = [d, f]; } return b?.[1]; }
 function mid(f, ll) { const l = lines(f.geometry)[0], m = l[Math.floor(l.length / 2)], n = l[Math.floor((l.length - 1) / 2)]; return [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2]; }
-const room = () => small.matches ? { top: document.body.classList.contains('has-way') ? 40 : 230, bottom: Math.round(innerHeight * .52) + 16, left: 34, right: 84 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
+const room = () => small.matches && innerHeight < 501 ? { top: 40, bottom: 90, left: 40, right: innerWidth - 320 } : small.matches ? { top: document.body.classList.contains('has-way') ? 44 : 210, bottom: Math.round(innerHeight * .56) + 62, left: 40, right: 40 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
 let trip = 0;
 function go(where, zoom, id, focus) {   // id: a block number, 0 = whatever is there, null = only move
   const mine = ++trip, o = { center: where, zoom: Math.max(map.getZoom(), Math.min(zoom, 13.6)), padding: room(), duration: calm.matches ? 0 : 1100 };
@@ -348,7 +348,7 @@ $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
 function retheme() { if (playing) stop(); S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
 $('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
 darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-$('#credit').innerHTML = `Made by <a href="https://github.com/alibb007" rel="author">Ali Barfi Bafghi</a>. Data: Seattle, King County, USGS and <a href="methods.html#sources">others</a>. Map: <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. <a href="methods.html#legal">Free to use, terms</a>`;
+$('#credit').innerHTML = `Made by <a href="https://github.com/alibb007" rel="author">Ali Barfi Bafghi</a><u>. Data: Seattle, King County, USGS and <a href="methods.html#sources">others</a>. Map: <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a></u>. <a href="methods.html#legal"><u>Free to use, t</u><s>T</s>erms<s> and sources</s></a>`;
 
 // ---- start
 try {
