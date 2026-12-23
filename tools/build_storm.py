@@ -11,7 +11,7 @@ from shapely.strtree import STRtree
 from shapely import contains_xy
 import snow
 from demlib import Dem, KX, KY
-W, DEM, OUT = sys.argv[1:4]; RAW, SID, NAME, FROM, TO = sys.argv[4:9] if len(sys.argv) > 4 else (os.path.join(os.path.dirname(__file__), 'storm_raw'), '2026-12-20', '20–21 Dec 2026', 1797796800, 1797980400); D = f'{OUT}/storms/{SID}'; os.makedirs(D, exist_ok=True)
+W, DEM, OUT = sys.argv[1:4]; RAW, SID, NAME, FROM, TO = sys.argv[4:9] if len(sys.argv) > 4 else (os.path.join(os.path.dirname(__file__), 'storm_raw'), '2026-12-20', '20–22 Dec 2026', 1797789600, 1797994800); D = f'{OUT}/storms/{SID}'; os.makedirs(D, exist_ok=True)
 J = lambda n: json.load(open(f'{RAW}/{n}.json'))
 def save(n, d): json.dump(d, open(f'{D}/{n}.json', 'w'), separators=(',', ':')); print(n, os.path.getsize(f'{D}/{n}.json'))
 m = lambda c: [(a * KX, b * KY) for a, b, *_ in c]
@@ -27,22 +27,22 @@ x0, y0, x1, y1 = snow.BOX; rep = [r for r in J('snow_reports') if x0 < r['lon'] 
 for r in rep: r['ft'] = round(height(r['lon'], r['lat']))
 rows = np.array([[r['lon'], r['lat'], r['in'], r['ft']] for r in rep], float); coef = snow.fit(rows); loo = snow.leave_one_out(rows); miss = abs(loo - rows[:, 2])
 print('snow', len(rows), coef, 'typical miss', miss.mean(), 'median', np.median(miss), 'r', np.corrcoef(loo, rows[:, 2])[0, 1])
-save('snow', {'a': round(float(coef[0]), 4), 'b': round(float(coef[1]), 4), 'miss': round(float(miss.mean()), 1), 'worst': round(float(miss.max()), 1), 'capFt': snow.CAP_FT, 'farKm': snow.FAR_KM, 'soft': snow.SOFT,
+GRID = J('snow_grid') if os.path.exists(f'{RAW}/snow_grid.json') else None
+PLACES = [('Seattle', -122.335, 47.608), ('Issaquah', -122.035, 47.533), ('Snoqualmie Pass', -121.413, 47.424)]   # the three snowmen on the page
+def spot_at(n, lo, la): f = height(lo, la); return {'name': n, 'lon': lo, 'lat': la, 'ft': round(f), 'in': round(float(snow.estimate(lo, la, f, rows, coef, GRID)[0]), 1)}
+FIRST = 1797797760 if SID == '2026-12-20' else None   # 12:16 PM, the first snow Sea-Tac airport wrote down; it rained until then
+save('snow', {'first': FIRST, 'grid': GRID, 'places': [spot_at(*q) for q in PLACES] if GRID else [], 'a': round(float(coef[0]), 4), 'b': round(float(coef[1]), 4), 'miss': round(float(miss.mean()), 1), 'worst': round(float(miss.max()), 1), 'capFt': snow.CAP_FT, 'farKm': snow.FAR_KM, 'soft': snow.SOFT,
               'reports': [{k: r[k] for k in ('t', 'in', 'lon', 'lat', 'ft', 'place', 'by')} for r in rep]})
-EST = snow.estimate(MID[:, 0], MID[:, 1], E, rows, coef)
+EST = np.concatenate([snow.estimate(MID[i:i + 20000, 0], MID[i:i + 20000, 1], E[i:i + 20000], rows, coef, GRID) for i in range(0, len(E), 20000)])
 
-# 2. snow picture: one flat blue step per depth band, drawn on the web map's own grid
-dem = Dem(DEM); w, s, e, n = -122.56, 47.07, -121.4, 47.80; merc = lambda a: math.asinh(math.tan(math.radians(a))); PW = 1160; PH = round(PW * (merc(n) - merc(s)) / math.radians(e - w))
+# 2. snow picture: the depth itself in shades of grey, eighths of an inch, 0 where nothing is known. The page colours it and lets it build up with the storm.
+dem = Dem(DEM); w, s, e, n = -122.56, 47.07, -121.06, 47.80; merc = lambda a: math.asinh(math.tan(math.radians(a))); PW = 900; PH = round(PW * (merc(n) - merc(s)) / math.radians(e - w))
 lo = w + (np.arange(PW) + .5) / PW * (e - w); la = np.degrees(np.arctan(np.sinh(merc(n) - (np.arange(PH) + .5) / PH * (merc(n) - merc(s))))); gx, gy = np.meshgrid(lo, la)
-ft = dem.at(gx, gy) * 3.28084; v = np.concatenate([snow.estimate(gx[i], gy[i], ft[i], rows, coef) for i in range(PH)]).reshape(PH, PW)
+ft = dem.at(gx, gy) * 3.28084; v = np.concatenate([snow.estimate(gx[i], gy[i], ft[i], rows, coef, GRID) for i in range(PH)]).reshape(PH, PW)
 county = unary_union([shape(x['geometry']).buffer(0) for x in json.load(open(f'{W}/cities.json'))]); water = unary_union([shape(x['geometry']).buffer(0) for x in json.load(open(f'{W}/water.json')) if x['properties']['WATER'] == 'Water'])
 v[~contains_xy(county, gx, gy) | contains_xy(water, gx, gy)] = np.nan
-BANDS = [1, 2, 3, 4, 5]
-for theme, cols in (('light', ['#d3e6f3', '#a9cde6', '#79aed3', '#4b8bbb', '#256a9f']), ('dark', ['#16384f', '#1d5273', '#2a7099', '#4391bd', '#76b7dc'])):
-    img = np.zeros((PH, PW, 4), 'uint8')
-    for lo_, c in zip(BANDS, cols): img[np.nan_to_num(v, nan=-1) >= lo_] = [*bytes.fromhex(c[1:]), 255]
-    Image.fromarray(img).quantize(8).save(f'{D}/snow_{theme}.png', optimize=True)
-json.dump({'corners': [[w, n], [e, n], [e, s], [w, s]], 'bands': BANDS}, open(f'{D}/snow_picture.json', 'w'))
+Image.fromarray(np.where(np.isnan(v), 0, np.clip(np.round(np.nan_to_num(v) * 8), 1, 255)).astype('uint8')).save(f'{D}/snow.png', optimize=True); print('picture', os.path.getsize(f'{D}/snow.png'), 'deepest', np.nanmax(v), 'no answer in the county', int((np.isnan(v) & contains_xy(county, gx, gy) & ~contains_xy(water, gx, gy)).sum()))
+json.dump({'corners': [[w, n], [e, n], [e, s], [w, s]], 'bands': [1, 2, 3, 5, 10, 20], 'lat': [n, s], 'lon': [w, e]}, open(f'{D}/snow_picture.json', 'w'))
 
 # 3. plow records. One latest time per block and source; nothing here says a street was never served.
 plow = {}
@@ -63,7 +63,7 @@ print('plow', collections.Counter(p[0] for p in plow.values()));
 BY = {str(b['id']): b['g'] for b in B}   # {source: [[block id, time, [lon, lat, lon, lat, ...]], ...]}
 save('plows', {src: [[int(k), v[1], [round(z, 5) for p in BY[k] for z in p[:2]]] for k, v in plow.items() if v[0] == src] for src in ('red', 'kc', 'kir', 'sea')})
 q = J('requests'); K = q['kinds']; keep = {K.index('Snow and Ice'): 'snow', K.index('Vegetation Near Power Lines'): 'branch'}
-save('reports', {'city': [[keep[k], t, x, y] for k, t, x, y in q['rows'] if k in keep] + [['wires', t, x, y] for t, x, y in J('wires_down')] + [['mvi', t, x, y] for t, x, y in J('crash_calls')], 'closures': J('closures_kc'), 'power': J('power')})
+save('reports', {'city': [[keep[k], t, x, y] for k, t, x, y in q['rows'] if k in keep] + [['wires', t, x, y] for t, x, y in J('wires_down')] + [['mvi', t, x, y] for t, x, y in J('crash_calls')], 'closures': J('closures_kc'), 'road': J('state_alerts') if os.path.exists(f'{RAW}/state_alerts.json') else []})
 
 # 4. proof. "By a steep block" = any block of 10% or more within 100 m of the point.
 def near(x, y, r=100):

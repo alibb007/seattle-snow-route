@@ -14,7 +14,9 @@
 </head>
 <body>
 <main id="map" aria-label="Map of street steepness"></main>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div id="cross" hidden></div>
+<section id="show" aria-label="The storm so far" hidden></section>
 
 <section class="deck" aria-label="Find a street">
   <header class="brand">
@@ -39,7 +41,7 @@
   <button id="layers-b" aria-expanded="false" aria-controls="layers"><span class="ico" data-i="layers"></span>Layers</button>
   <button data-tilt aria-pressed="false" aria-label="3D view"><span class="ico" data-i="hill"></span>3D</button>
   <button data-panel="storm"><span class="ico" data-i="clock"></span>Storm</button>
-  <button data-panel="data"><span class="ico" data-i="info"></span>About</button>
+  <a href="findings.html"><span class="ico" data-i="chart"></span>Findings</a>
   <div id="layers" role="group" aria-label="Layers"></div>
 </nav>
 <div class="zoom" role="group" aria-label="Move the map">

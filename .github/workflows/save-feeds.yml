@@ -1,5 +1,5 @@
 # It reads public feeds every 15 minutes (GitHub may start it late) and keeps them on a branch named "saves".
-name: Save plow, outage and report feeds
+name: Save plow and report feeds
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'

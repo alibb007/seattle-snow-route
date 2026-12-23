@@ -5,15 +5,15 @@ import { KINDS } from './people.js';
 export { maplibregl };
 export const STEPS = [5, 10, 15, 20];
 export const LOOK = {
-  light: { land: '#eef2f4', out: '#dfe5e9', water: '#b9d3e2', park: '#d9e6dc', edge: '#8fa1af', flat: '#aab7c1', none: '#c3ccd3', steep: ['#e89a5b', '#cc6a24', '#9a430f', '#5c2207'], route: '#00796f', seen: '#12b5a6', ink: '#0b2239', halo: '#ffffff', pick: '#0b2239', shut: '#8f1d1d', shade: '#5b7183', snow: ['#d3e6f3', '#a9cde6', '#79aed3', '#4b8bbb', '#256a9f'], cam: '#33475b', snowA: .62, heat: ['#cfc4ee', '#9f8bdc', '#6c4fc0', '#3a1f86'] },
-  dark: { land: '#0c1b2a', out: '#08131e', water: '#050d15', park: '#10271f', edge: '#4d657a', flat: '#4a5f72', none: '#33475a', steep: ['#8a4a1e', '#c4702f', '#eda261', '#ffdcb0'], route: '#3fd0c0', seen: '#0f8f84', ink: '#f2f7fa', halo: '#08131e', pick: '#ffffff', shut: '#ff9d8a', shade: '#02060a', snow: ['#16384f', '#1d5273', '#2a7099', '#4391bd', '#76b7dc'], cam: '#5d7489', snowA: .6, heat: ['#3a2f78', '#5f4fb8', '#9484e6', '#e2dbff'] },
+  light: { land: '#eef2f4', out: '#dfe5e9', water: '#b9d3e2', park: '#d9e6dc', edge: '#8fa1af', flat: '#aab7c1', none: '#c3ccd3', steep: ['#e89a5b', '#cc6a24', '#9a430f', '#5c2207'], route: '#00796f', seen: '#12b5a6', ink: '#0b2239', halo: '#ffffff', pick: '#0b2239', shut: '#8f1d1d', shade: '#5b7183', snow: ['#d3e6f3', '#a9cde6', '#79aed3', '#4b8bbb', '#256a9f', '#123f6e'], cam: '#33475b', snowA: 0.88, heat: ['#cfc4ee', '#9f8bdc', '#6c4fc0', '#3a1f86'] },
+  dark: { land: '#0c1b2a', out: '#08131e', water: '#050d15', park: '#10271f', edge: '#4d657a', flat: '#4a5f72', none: '#33475a', steep: ['#8a4a1e', '#c4702f', '#eda261', '#ffdcb0'], route: '#3fd0c0', seen: '#0f8f84', ink: '#f2f7fa', halo: '#08131e', pick: '#ffffff', shut: '#ff9d8a', shade: '#02060a', snow: ['#16384f', '#1d5273', '#2a7099', '#4391bd', '#76b7dc', '#d3edfa'], cam: '#5d7489', snowA: 0.88, heat: ['#3a2f78', '#5f4fb8', '#9484e6', '#e2dbff'] },
 };
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const wide = (a, b, c, d) => ['interpolate', ['exponential', 1.6], ['zoom'], 12, a, 14, b, 16, c, 18, d];
 const vis = on => ({ visibility: on ? 'visible' : 'none' });
 
 export function style(S) {
-  const C = LOOK[S.theme], L = S.layers, D = S.data, upTo = ['<=', ['get', 't'], S.t];
+  const C = LOOK[S.theme], L = S.layers, D = S.data, upTo = ['<=', ['get', 't'], S.t], some = L.sea ? (L.people ? upTo : ['all', upTo, ['has', 'sea']]) : ['all', upTo, ['!', ['has', 'sea']]];
   const steep = ['case', ['all', ['has', 's'], ['>=', ['get', 's'], 0]], ['step', ['get', 's'], C.flat, ...STEPS.flatMap((s, i) => [s, C.steep[i]])], C.none];
   const vt = { type: 'vector', tiles: ['hill://{z}/{x}/{y}'], minzoom: 8, maxzoom: 13, bounds: [-122.6, 47.05, -121, 47.82] };
   const ground = { type: 'raster-dem', tiles: ['ground://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 512, minzoom: 8, maxzoom: 11, bounds: [-122.6, 47.05, -121, 47.82] };
@@ -27,7 +27,7 @@ export function style(S) {
       seen: { type: 'geojson', data: D?.seen || EMPTY }, shut: { type: 'geojson', data: D?.closures || EMPTY },
       people: { type: 'geojson', data: S.people || EMPTY }, cams: { type: 'geojson', data: S.cams || EMPTY }, towns: { type: 'geojson', data: S.towns || EMPTY },
       way: { type: 'geojson', data: S.way?.main || EMPTY }, way2: { type: 'geojson', data: S.way?.other || EMPTY }, ends: { type: 'geojson', data: S.way?.ends || EMPTY }, dot: { type: 'geojson', data: S.way?.dot || EMPTY }, ice: { type: 'geojson', data: S.ice || EMPTY },
-      ...(D?.pic ? { snow: { type: 'image', url: new URL(D.pic.url(S.theme), document.baseURI).href, coordinates: D.pic.corners } } : {}),
+      ...(D?.pic ? { snow: { type: 'canvas', canvas: 'snow-cv', animate: false, coordinates: D.pic.corners } } : {}),
     },
     ...(S.tilt ? { terrain: { source: 'dem3', exaggeration: 1.6 } } : {}),
     layers: [
@@ -53,8 +53,8 @@ export function style(S) {
       { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': inside, 'line-width': wide(5.5, 8, 14, 28) } },
       { id: 'names', type: 'symbol', source: 'v', 'source-layer': 'blocks', minzoom: 14.6, filter: ['!', ['in', ['get', 'n'], ['literal', ['Unnamed', 'Private Rd', 'Access Rd', 'Street']]]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14.6, 13, 18, 16], 'symbol-spacing': 420 }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
       { id: 'cams', type: 'symbol', source: 'cams', minzoom: 11, layout: { ...vis(L.cams), 'icon-image': 'cam-' + S.theme, 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .55, 14, 1], 'icon-allow-overlap': true } },
-      { id: 'fresh', type: 'circle', source: 'people', filter: ['all', upTo, ['>', ['get', 't'], S.t - 3600]], layout: vis(L.people), paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 20], 'circle-color': C.ink, 'circle-opacity': .16, 'circle-stroke-color': C.ink, 'circle-stroke-width': 1.5 } },
-      { id: 'people', type: 'symbol', source: 'people', filter: upTo, layout: { ...vis(L.people), 'icon-image': ['get', 'kind'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .55, 12, .8, 14, 1], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 't'], 'text-field': ['case', ['has', 'in'], ['concat', ['to-string', ['get', 'in']], ' in'], ''], 'text-font': ['Overpass'], 'text-size': 14, 'text-offset': [0, 1.15], 'text-optional': true }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
+      { id: 'fresh', type: 'circle', source: 'people', filter: ['all', some, ['>', ['get', 't'], S.t - 3600]], layout: vis(L.people || L.sea), paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 20], 'circle-color': C.ink, 'circle-opacity': .16, 'circle-stroke-color': C.ink, 'circle-stroke-width': 1.5 } },
+      { id: 'people', type: 'symbol', source: 'people', filter: some, layout: { ...vis(L.people || L.sea), 'icon-image': ['get', 'kind'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .55, 12, .8, 14, 1], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 't'], 'text-field': ['case', ['has', 'in'], ['concat', ['to-string', ['get', 'in']], ' in'], ''], 'text-font': ['Overpass'], 'text-size': 14, 'text-offset': [0, 1.15], 'text-optional': true }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
       { id: 'dot', type: 'circle', source: 'dot', paint: { 'circle-radius': 9, 'circle-color': C.halo, 'circle-stroke-color': C.ink, 'circle-stroke-width': 4 } },
       { id: 'ends', type: 'circle', source: 'ends', paint: { 'circle-radius': 13, 'circle-color': C.ink, 'circle-stroke-color': C.halo, 'circle-stroke-width': 2 } },
       { id: 'ends-t', type: 'symbol', source: 'ends', layout: { 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': 15, 'text-offset': [0, .08], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': C.halo } },

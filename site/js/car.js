@@ -2,24 +2,10 @@
 export const GAP = [['low', 'Car', 5], ['high', 'SUV or truck', 8]];
 export const DRIVE = [['front', 'Front'], ['rear', 'Rear'], ['four', 'All-wheel']];
 export const TIRES = [['summer', 'Summer'], ['all', 'All-season'], ['winter', 'Winter'], ['chains', 'Chains']];
-// Room to stop on packed snow, all-season = 1. University of Michigan SWT-2016-10: winter tires stop about 35% shorter than
-// all-season and 50% shorter than summer, so summer = .65 / .5.
-// Chains are from another test with another starting point, so they stay out of the page's all-season chart:
-// WSDOT WA-RD 551.1, table 3, sliding stop on snow, plain highway tires .15, chains on the rear .27, so .15 / .27 of the room.
-export const STOP = { winter: .65, all: 1, summer: 1.3, chains: .56 };
-// Pull when starting on snow, same table: rear-wheel drive .03, four-wheel drive .12. Front-wheel drive was not in that test.
-export const PULL = { rear: 1, four: 4, front: null };
 export const empty = c => !c || !(c.drive || c.tires || c.gap);
 export const gapIn = c => GAP.find(g => g[0] === c?.gap)?.[2];
 const has = (list, id) => list.find(x => x[0] === id)?.[1];
 export const sum = c => [has(GAP, c?.gap), c?.tires && has(TIRES, c.tires) + (c.tires === 'chains' ? '' : ' tires'), c?.drive && (c.drive === 'four' ? 'all-wheel drive' : has(DRIVE, c.drive).toLowerCase() + '-wheel drive')].filter(Boolean).join(', ');
-// What the tires do, in a few words. Winter: three tests in that report and the Michigan one gave 0, 25 and 35% less than all-season.
-export const stopSay = c => ({ summer: 'Slides about 30% farther than all-season', all: 'The usual slide on snow', winter: 'Slides 0 to 35% less, tests disagree', chains: 'Slides about 44% less than plain tires' })[c?.tires] || '';
-// How far a car slides from 25 mph. Snow and ice: all-season tires on a flat road, WSDOT WA-RD 551.1, table 16 (Fairbanks). Dry road: worked out from an ordinary grip of .7.
-// A hill takes its steepness off the grip: feet = mph squared / (30 x (grip - slope)).
-const GRIP = { dry: .7, snow: 625 / 30 / 63.6, ice: 625 / 30 / 128.6 };
-export const slide = (on, slope = 0) => { const g = GRIP[on] - slope / 100; return g <= .01 ? Infinity : 625 / 30 / g; };
-
 const BODY = {
   low: { shell: 'M8 58c-3-1-4-4-4-8 0-9 4-13 14-15l34-6C68 15 80 9 102 9h14c18 0 30 5 45 19l28 4c12 2 17 8 17 18 0 5-1 8-5 8z', sill: 'M5 49h200c0 5-1 8-4 9H8c-2-1-3-4-3-9z', glass: 'M62 29C74 19 84 15 99 15v14zM105 15h11c13 0 23 4 34 14h-45z', line: 'M102 30v19M24 40h170', lamp: 'M192 37c6 1 10 3 12 7h-9c-3 0-4-3-3-7z', tail: 'M7 40c2-2 5-3 9-3v6H6z', wheels: [48, 163] },
   high: { shell: 'M10 58c-4 0-5-3-5-7V28C5 20 8 9 12 5c2-3 5-4 9-4h95c8 0 13 2 18 7l19 20 36 6c10 2 14 7 14 15v2c0 5-2 7-6 7z', sill: 'M5 48h198v3c0 5-2 7-6 7H10c-4 0-5-3-5-7z', glass: 'M16 26c1-8 2-13 4-16 1-2 2-2 4-2h29v18zM59 8h32v18H59zM97 8h18c6 0 9 1 12 5l13 13H97z', line: 'M56 8v40M94 8v40M100 34h10', lamp: 'M184 36c9 1 14 3 17 8h-14c-3 0-4-3-3-8z', tail: 'M5 31h6v11H5z', wheels: [44, 165] },
@@ -27,14 +13,24 @@ const BODY = {
 const TREAD = { summer: '', all: 'stroke-dasharray="7 2.500"', winter: 'stroke-dasharray="3 3"', chains: 'stroke-dasharray="3 3"' };
 const wheel = (x, y, r, on, t) => `<g transform="translate(${x} ${y})"><circle r="${r}" class="tire"/>${t === 'summer' ? '' : `<circle r="${r}" class="tread" ${TREAD[t]}/>`}<circle r="${r * .62}" class="${on ? 'pulls' : 'rolls'}"/><path d="${[0, 72, 144, 216, 288].map(a => { const q = a * Math.PI / 180; return `M0 0L${(Math.sin(q) * r * .54).toFixed(1)} ${(-Math.cos(q) * r * .54).toFixed(1)}`; }).join('')}" class="spoke"/><circle r="${r * .14}" class="hub"/>${t === 'chains' ? `<circle r="${r * .84}" class="chain"/>` : ''}</g>`;
 export const bodyArt = (k, extra = '') => { const b = BODY[k]; return `<path d="${b.shell}" class="shell"/><path d="${b.sill}" class="sill"/><path d="${b.glass}" class="glass"/><path d="${b.line}" class="seam"/><path d="${b.lamp}" class="lamp"/><path d="${b.tail}" class="tail"/>${extra}`; };
-// The car on its snow. Lit wheels are the ones that pull; the tread and the height follow the choice.
-export function draw(c, inches) {
-  const k = c?.gap === 'high' ? 'high' : 'low', b = BODY[k], gap = gapIn(c) ?? 5, t = c?.tires || 'all', r = k === 'high' ? 20 : 17, y = 128, u = 3.2, up = y - gap * u - 58, deep = Math.min(14, inches || 0) * u, d = c?.drive;
-  return `<svg class="car-pic" viewBox="0 0 320 158" role="img" aria-label="${esc_(`Your car from the side${sum(c) ? ': ' + sum(c) : ''}${inches ? `, in about ${inches.toFixed(1)} inches of snow` : ''}`)}">
-    <path d="M0 ${y - 16}L320 ${y - 62}V${y}H0z" class="far"/><ellipse cx="160" cy="${y + 1}" rx="112" ry="6" class="under"/><path d="M0 ${y}H320V158H0z" class="road"/>
-    <g transform="translate(55 ${up.toFixed(1)})">${bodyArt(k)}${b.wheels.map(x => `<path d="M${x - r - 4} 58a${r + 4} ${r + 4} 0 0 1 ${2 * r + 8} 0z" class="arch"/>`).join('')}</g>
-    ${wheel(55 + b.wheels[0], y - r, r, d === 'rear' || d === 'four', t)}${wheel(55 + b.wheels[1], y - r, r, d === 'front' || d === 'four', t)}
-    ${deep ? `<path d="M0 ${y}V${(y - deep).toFixed(1)}q40-4 80 0t80 0t80 0t80 0V${y}z" class="drift"/>` : ''}</svg>`;
+// The car on its hill, moving the way the slip level says: Low rolls on, Medium slips now and then, High spins and slides back.
+// Going down on High it slides on with its wheels stopped. Snow deeper than the room under the car stops it. A drawing, never a test.
+export function scene(c, { slope = 0, inches = 0, level = 0 }) {
+  const k = c?.gap === 'high' ? 'high' : 'low', b = BODY[k], clear = gapIn(c) ?? 5, t = c?.tires || 'all', r = k === 'high' ? 20 : 17, y = 150, u = 3.2, z = .82, d = c?.drive, deep = Math.min(14, inches || 0) * u * z, down = slope < 0, deg = Math.atan(Math.min(35, Math.abs(slope)) / 100) * 180 / Math.PI * (down ? -1 : 1);
+  const stuck = !!gapIn(c) && inches > clear, act = stuck ? 'stuck' : ['roll', 'slip', down ? 'slide' : 'spin'][level], hub = y - r * z, wx = b.wheels.map(x => 180 + (x - 105) * z), lift = y - (clear * u + 58) * z;
+  const tree = (x, h) => `<g transform="translate(${x} ${y}) rotate(${deg.toFixed(1)})"><path d="M0 4V-14" class="trunk"/><path d="M0 ${-h}L${h * .3} -12H${-h * .3}z" class="fir"/>${inches ? `<path d="M0 ${-h}L${h * .13} ${-h * .6}L${h * .04} ${-h * .66}L${-h * .05} ${-h * .58}L${-h * .13} ${-h * .62}z" class="fir-snow"/>` : ''}</g>`, lamp = x => `<g transform="translate(${x} ${y}) rotate(${deg.toFixed(1)})"><path d="M0 6V-92q0-8 8-8h12" class="post"/><circle cx="21" cy="-98" r="4" class="bulb"/></g>`;
+  const each = f => [-360, 0, 360, 720].map(f).join(''), wheelAt = (x, on) => `<g transform="translate(${x.toFixed(1)} ${hub}) scale(${z})"><g class="spin-w">${wheel(0, 0, r, on, t)}</g></g>`, lead = d === 'front' ? [wx[1]] : d === 'rear' ? [wx[0]] : d === 'four' ? wx : [wx[1]];
+  const flakes = (n, s, cl) => inches ? `<g class="fall ${cl}">${Array.from({ length: n * 2 }, (_, i) => `<circle cx="${(i % n * 137 + (cl === 'far-f' ? 40 : 0)) % 360}" cy="${(i % n * 83) % 210 + (i < n ? 0 : -210)}" r="${s}"/>`).join('')}</g>` : '';
+  return `<svg class="car-pic act-${act}" viewBox="0 0 360 210" role="img" aria-label="${esc_(`A drawing of ${sum(c) ? 'your car, ' + sum(c) + ',' : 'a car'} on a ${Math.abs(Math.round(slope))}% ${down ? 'downhill' : 'hill'}${inches ? ` in about ${inches.toFixed(1)} inches of snow` : ''}. ${{ roll: 'It rolls on.', slip: 'It slips now and then.', spin: 'The wheels spin and it slides back.', slide: 'It slides on with its wheels stopped.', stuck: 'The snow is deeper than the room under it.' }[act]}`)}">
+    ${flakes(16, 1.6, 'far-f')}<g transform="rotate(${(-deg).toFixed(2)} 180 ${y})">
+    <g class="run">${each(o => tree(o + 40, 62) + tree(o + 78, 44) + lamp(o + 190) + tree(o + 262, 54))}</g>
+    <path d="M-260 ${y}H620V460H-260z" class="road"/><g class="run">${each(o => `<path d="M${o} ${y + 14}h34M${o + 90} ${y + 14}h34M${o + 180} ${y + 14}h34M${o + 270} ${y + 14}h34" class="dash"/>`)}</g>
+    ${deep ? `<path d="M-260 ${y}V${(y - deep).toFixed(1)}H620V${y}z" class="drift back"/>` : ''}
+    <g class="whole"><ellipse cx="180" cy="${y + 1}" rx="92" ry="4" class="under"/><path d="M${180 + 98 * z} ${(lift + 40 * z).toFixed(1)}L372 ${y - 46}V${y + 4}z" class="beam"/>
+      <g class="bob"><g transform="translate(${(180 - 105 * z).toFixed(1)} ${lift.toFixed(1)}) scale(${z})">${bodyArt(k)}${b.wheels.map(x => `<path d="M${x - r - 4} 58a${r + 4} ${r + 4} 0 0 1 ${2 * r + 8} 0z" class="arch"/>`).join('')}</g></g>
+      ${wheelAt(wx[0], d === 'rear' || d === 'four')}${wheelAt(wx[1], d === 'front' || d === 'four')}
+      ${inches && act !== 'roll' && act !== 'slide' ? lead.map(x => `<g class="spray" transform="translate(${(x - r * z * .7).toFixed(1)} ${y - 3})">${[[-20, -16], [-30, -8], [-26, -24], [-38, -15], [-14, -28]].map(([a, e], i) => `<circle r="${3.2 - i * .3}" style="--a:${a}px;--e:${e}px;animation-delay:${-i * .09}s"/>`).join('')}</g>`).join('') : ''}${stuck ? `<path d="M${(180 + 88 * z).toFixed(1)} ${y}q4 ${-deep * 1.5} 24 ${-deep * 1.3}q22 4 26 ${deep * 1.3}z" class="drift"/>` : ''}</g>
+    ${deep ? `<g class="run">${each(o => `<path d="M${o} ${y + 2}V${(y - deep * .62).toFixed(1)}q22-5 45 0t45 0t45 0t45 0t45 0t45 0t45 0t45 0V${y + 2}z" class="drift"/>`)}</g>` : ''}</g>${flakes(11, 2.6, 'near-f')}</svg>`;
 }
 const esc_ = s => s.replace(/"/g, '');
 // Small pictures for the buttons

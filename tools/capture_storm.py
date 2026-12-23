@@ -68,7 +68,3 @@ save('raw_kc_trucks.json', kc)
 save('raw_kirkland.json', [[x['properties']['FULL_STRNAME'], x['properties']['Last_Serviced'] // 1000, [[round(a, 5), round(b, 5)] for a, b in (x['geometry']['coordinates'] if x['geometry']['type'] == 'LineString' else sum(x['geometry']['coordinates'], []))]]
      for x in json.loads((src.parent / 'streets/kirk_serv.json').read_text()) if (x['properties']['Last_Serviced'] or 0) / 1000 >= A])
 
-# Power: totals only (no terms were found for either feed)
-pse, scl = J('pse.json'), J('scl.json')
-save('power.json', [{'who': 'Puget Sound Energy', 'at': '2026-12-22 15:00', 'customers': pse['UnplannedOutageSummary']['CustomerAfftectedCount'], 'outages': pse['UnplannedOutageSummary']['OutageCount']},
-                    {'who': 'Seattle City Light', 'at': '2026-12-22 15:08', 'customers': sum(e['numPeople'] for e in scl), 'outages': len(scl)}])

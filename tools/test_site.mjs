@@ -7,15 +7,20 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 globalThis.fetch = async u => ({ ok: true, json: async () => J(u) });
 
 // 1. snow: the page and Python give the same answer
-const { snowAt, fit } = await import(path.join(site, 'js/snow.js'));
+const { snowAt, shareAt, rateAt, fit } = await import(path.join(site, 'js/snow.js'));
 const pts = Array.from({ length: 300 }, (_, i) => [-122.45 + (i * 37 % 100) / 120, 47.2 + (i * 53 % 100) / 170, (i * 71 % 1700)]);
 for (const s of J('data/storms/list.json')) {
   const m = J(`data/storms/${s.id}/snow.json`);
-  const py = `import sys,json;sys.path.insert(0,${JSON.stringify(path.join(root, 'tools'))});import numpy as np,snow;m=json.load(open('data/storms/${s.id}/snow.json'));r=np.array([[x['lon'],x['lat'],x['in'],x['ft']] for x in m['reports']],float);p=np.array(json.loads(sys.stdin.read()));e=snow.estimate(p[:,0],p[:,1],p[:,2],r,(m['a'],m['b']));print(json.dumps({'e':[None if v!=v else float(v) for v in e],'c':[float(v) for v in snow.fit(r)]}))`;
+  const py = `import sys,json;sys.path.insert(0,${JSON.stringify(path.join(root, 'tools'))});import numpy as np,snow;m=json.load(open('data/storms/${s.id}/snow.json'));r=np.array([[x['lon'],x['lat'],x['in'],x['ft']] for x in m['reports']],float);p=np.array(json.loads(sys.stdin.read()));e=snow.estimate(p[:,0],p[:,1],p[:,2],r,(m['a'],m['b']),grid=m.get('grid'));print(json.dumps({'e':[None if v!=v else float(v) for v in e],'c':[float(v) for v in snow.fit(r)]}))`;
   try {
     const o = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], { input: JSON.stringify(pts) })), js = pts.map(p => snowAt(m, ...p).inches);
     const worst = Math.max(...o.e.map((v, i) => v === null || js[i] === null ? (v === js[i] ? 0 : 9) : Math.abs(v - js[i]))), c = fit(m.reports);
     ok(`snow sums agree with Python, storm ${s.id}`, worst < 1e-6 && Math.abs(c.a - o.c[0]) + Math.abs(c.b - o.c[1]) < 1e-6, `worst difference ${worst.toExponential(1)} in over ${pts.length} places, ${js.filter(v => v === null).length} with no estimate`);
+    if (m.grid) {
+      const t0 = m.grid.t[0], t1 = m.grid.t.at(-1), ts = Array.from({ length: 30 }, (_, i) => t0 + i / 29 * (t1 - t0)); ok('snow only ever adds up, from nothing to the whole', pts.slice(0, 60).every(([x, y]) => { const f = ts.map(t => shareAt(m, x, y, t)); return f[0] < 1e-6 && Math.abs(f.at(-1) - 1) < 1e-6 && f.every((v, i) => !i || v >= f[i - 1] - 1e-5); }));
+      const sea = p => snowAt(m, -122.31, 47.45, 370, p).inches; ok('no snow at Sea-Tac before the airport saw it, snow after', sea(m.first - 600) < .15 && sea(m.first + 4 * 3600) > .1, `${sea(m.first - 600).toFixed(2)} in, then ${sea(m.first + 4 * 3600).toFixed(2)} in`);
+      const pass = snowAt(m, -121.413, 47.424, 3022); ok('mountains: an estimate, from NOAA, more than the city', pass.noaa && pass.inches > 5 * snowAt(m, -122.335, 47.608, 128).inches, `${pass.inches.toFixed(1)} in at Snoqualmie Pass`);
+    }
   } catch (e) { ok('snow sums agree with Python (needs numpy, set PYTHON=)', false, String(e.message).slice(0, 120)); }
 }
 // 2. time: Seattle time, both ways, summer and winter
@@ -61,16 +66,19 @@ ok('routes: Vashon needs a ferry', (await Rt.plan(await place('vashon'), await p
   ok('slip level: what is not known is said', /not known/.test(rate(one(3, null)).why) && /not known/.test(rate(one(12, null)).why) && /no steepness/.test(rate(one(null, 0)).why) && /can hold ice/.test(rate(one(2, 0)).why)); }
 { const { rate } = await import(path.join(site, 'js/level.js')), one = (s, inch) => ({ steps: [{ s, inch, d: 100, name: 'A St' }], m: 100, unknownM: 0, steep: Math.abs(s), deep: inch }), n = (s, i, c, sky) => rate(one(s, i), 0, c, sky).n, ch = { gap: 'high', tires: 'chains', drive: 'four' };
   ok('car: chains take a snowy hill from High to Medium, never to Low', n(12, 4, ch) === 1 && n(18, 3, ch) === 1 && n(21, 3, ch) === 2 && n(6, 3, ch) === 1 && n(16, 0, ch) === 2);
-  ok('car: snow deeper than the room under it wins over chains', n(10, 8.9, ch) === 2 && n(10, 5.5, { ...ch, gap: 'low' }) === 2 && /deeper/.test(rate(one(10, 8.9), 0, ch).car));
+  ok('car: snow deeper than the room under it wins over chains', n(10, 8.9, ch) === 2 && n(10, 5.5, { ...ch, gap: 'low' }) === 2 && /more than the/.test(rate(one(10, 8.9), 0, ch).car));
   ok('car: summer tires go up, all-wheel and winter stay, and it says why', n(6, 3, { tires: 'summer' }) === 2 && n(12, 4, { drive: 'four' }) === 2 && n(12, 4, { tires: 'winter' }) === 2 && /not help you stop/.test(rate(one(12, 4), 0, { drive: 'four' }).car));
   ok('car: a closed road stays High', rate(one(1, 3), 1, ch).n === 2);
   ok('freezing: only when wet and 32 or under', n(10, 0, null, { low: 30, wet: true }) === 2 && n(10, 0, null, { low: 30, wet: false }) === 1 && n(10, 0, null, { low: 35, wet: true }) === 1);
-  const { slide } = await import(path.join(site, 'js/car.js')); ok('slide: feet as tested, and longer downhill', Math.abs(slide('snow') - 63.6) < .1 && Math.abs(slide('ice') - 128.6) < .1 && slide('ice', 10) > 300 && slide('ice', 17) === Infinity, `${Math.round(slide('ice', 10))} ft on ice, 10% down`); }
+const { scene } = await import(path.join(site, 'js/car.js')), act = (c, o) => scene(c, o).match(/act-(\w+)/)[1]; ok('moving car: follows the slip level', act(null, { slope: 3, inches: 1, level: 0 }) === 'roll' && act(null, { slope: 11, inches: 1, level: 1 }) === 'slip' && act(null, { slope: 18, inches: 3, level: 2 }) === 'spin' && act(null, { slope: -18, inches: 3, level: 2 }) === 'slide' && act({ gap: 'low' }, { slope: 5, inches: 6, level: 2 }) === 'stuck'); }
 { const s = fs.readFileSync(path.join(site, 'js/map.js'), 'utf8'); ok('hills view: no zoom without streets', (s.match(/'blocks', \{ minzoom: S\.tilt \? 10 : 12/g) || []).length === 3 && !/'blocks', \{ minzoom: 12/.test(s) && /S\.tilt \? \{\} : \{ maxzoom: 12 \}/.test(s)); }
-{ const r = J('data/record.json'), h = r.hours, city = r.warnings.find(w => w.where.startsWith('Seattle')); ok('storm record: hours in order, warning before the first request', h.every((x, i) => x.length === 7 && (!i || x[0] > h[i - 1][0])) && city.out < h.find(x => x[1])[0] && r.live > h[0][0], `${h.length} hours, ${r.warnings.length} warnings`); }
-{ const c = J('data/crashes.json'), b = c.bins, sum = c.spots.reduce((a, p) => a + p[2], 0); ok('crash file adds up', sum === c.slick + c.county.streets + c.county.highways && c.spots.every(p => p.length === 8 && (p[6] === 2) === !p[5].length && p[7] <= p[2]) && c.spots.filter(p => p[6] === 0).reduce((a, p) => a + p[2], 0) === c.slick && Object.values(b).reduce((a, x) => a + x.slick, 0) === c.slick && Math.abs(b['15 or more'].slick / b['15 or more'].dry / (b['under 5'].slick / b['under 5'].dry) - b['15 or more'].ratio) < .01, `${sum} crashes at ${c.spots.length} places`); }
+{ const r = J('data/record.json'), h = r.hours, city = r.warnings.find(w => w.where.startsWith('Seattle')); ok('storm record: hours in order, warning before the first snow', h.every((x, i) => x.length === 5 && (!i || x[0] > h[i - 1][0])) && city.out < J(`data/storms/${snowy}/snow.json`).first && r.live > h[0][0], `${h.length} hours, ${r.warnings.length} warnings`); }
+{ const c = J('data/crashes.json'), sum = c.spots.reduce((a, p) => a + p[2], 0), k = c.county, add = ['under 5', '5 to 10', '10 to 15', '15 or more'], F = J('data/findings.json');
+  const right = b => Math.abs(b['15 or more'].slick / b['15 or more'].dry / (b['under 5'].slick / b['under 5'].dry) - b['15 or more'].ratio) < .01;
+  ok('crash file adds up, one source for every town', sum === k.seattle + k.streets + k.highways && c.spots.every(p => p.length === 7 && (p[6] === 2) === !p[5].length && p[3] <= p[2]) && right(c.bins) && right(c.long.bins), `${sum} crashes at ${c.spots.length} places`);
+  ok('findings agree with the crash file', add.every((n, i) => F.steep[i] === c.bins[n].per1000) && F.days.list.reduce((a, d) => a + d[1], 0) === F.slick && F.days.top.length === F.days.half && [F.hours.ice, F.hours.dry].every(h => Math.abs(h.reduce((a, b) => a + b, 0) - 100) < .2), `${F.slick} on snow or ice, ${F.dry} on dry road`); }
 // 5. words the page must never say about a street, or show at all
-const words = files.filter(f => /^(js|css)\/|^index\.html|^config/.test(f)).map(f => [f, fs.readFileSync(f, 'utf8').replace(/https?:\/\/[^\s'"`)]+/g, '').replace(/ActualOpenDate|SIL Open Font|preventDefault/g, '')]);
+const words = files.filter(f => /^(js|css)\/|\.html$|^config/.test(f)).map(f => [f, fs.readFileSync(f, 'utf8').replace(/https?:\/\/[^\s'"`)]+/g, '').replace(/ActualOpenDate|SIL Open Font|preventDefault/g, '')]);
 const said = f => (f.match(/(>[^<>{}$`]+<)|('[^'\n]*')|("[^"\n]*")|(`[^`]*`)/g) || []).join('\n').replace(/\$\{[^}]*\}/g, ' ');
 for (const w of ['safe', 'safer', 'safest', 'unsafe', 'dangerous', 'risky', 'recommended', 'unplowed', 'open', 'clear', 'passable', 'drivable']) { const hit = words.filter(([, t]) => new RegExp(`\\b${w}\\b`, 'i').test(said(t).replace(/aria-expanded[^\n]*|classList[^\n]*|'open'|\.open[^\n]*/g, ''))).map(x => x[0]); ok(`never says "${w}"`, !hit.length, hit.join(', ')); }
 ok('no emoji', !words.some(([, t]) => /\p{Extended_Pictographic}/u.test(t.replace(/[©®™↔↕]/g, ''))));

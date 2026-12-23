@@ -23,7 +23,7 @@ function forCar(n, R, c, shut, cold) {
   if (!c || !(c.gap || c.tires || c.drive)) return { n, say: '' };
   const deep = R.deep, gap = gapIn(c), snowy = deep >= 2 || cold;
   if (shut) return { n, say: 'No car changes a closed road.' };
-  if (gap && deep > gap) return { n: Math.min(2, n + 1), say: `The snow is deeper than the ${gap} in under your car${c.tires === 'chains' ? ', so chains do not lower it' : ''}.` };
+  if (gap && deep > gap) return { n: Math.min(2, n + 1), say: `Snow on your way gets ${deep.toFixed(1)} in deep, more than the ${gap} in under your car${c.tires === 'chains' ? ', so chains do not lower it' : ''}.` };
   if (c.tires === 'chains') return !snowy ? { n, say: deep == null ? 'We do not know the snow here, so chains do not change it.' : 'Chains only count on snow, and there is little here.' }
     : n < 2 ? { n, say: 'Chains grip snow better, but not enough to lower this level.' }
     : R.steep >= 20 ? { n, say: `Chains help, but ${say(R.steep)} is too steep for them to lower it.` } : { n: 1, say: 'Chains take it from High to Medium.' };
@@ -32,3 +32,6 @@ function forCar(n, R, c, shut, cold) {
   if (c.drive === 'four') return { n, say: 'All-wheel drive helps you start. It does not help you stop, so the level stays.' };
   return { n, say: c.tires ? 'Your tires do not change the level.' : 'Add your tires: chains and summer tires change the level.' };
 }
+// The hill on the first card and in the car panel before a route is picked: 18%, 3 in of snow
+export const EXAMPLE = { slope: 18, inches: 3 };
+export const example = car => rate({ steps: [{ s: EXAMPLE.slope, inch: EXAMPLE.inches, d: 100, name: '' }], m: 100, unknownM: 0, steep: EXAMPLE.slope, deep: EXAMPLE.inches }, 0, car);

@@ -1,7 +1,7 @@
 """Save what the live feeds say now, because most of them forget within a day.
 Usage: python snapshot.py <saves folder> [--dry]      (only Python's own library, no keys)
   <day>/<kind>.ndjson   one row a line, only rows not saved before, same shapes as tools/storm_raw
-  latest.json           outage totals, snow notices from Metro, local headlines and a count of public posts, for the page
+  latest.json           snow notices from Metro, local headlines and a count of public posts, for the page
   record.json           the log the page draws: counts for each hour, and when each warning went out
   people.json           rows from sources that need a key (none is connected yet)
 Staff names, truck ids, street addresses and request numbers are never written."""
@@ -75,10 +75,6 @@ def closures():
         p = {k.split('.')[-1]: v for k, v in f['properties'].items()}; s = p.get('ActualClosedDate')
         if s and s / 1000 > SINCE - 5 * 86400: out += [[p['ClosureID'], ' '.join((p['LocationLimits'] or '').split()), s // 1000, (p['ActualOpenDate'] or 0) // 1000, p['ClosureReason'], l] for l in lines(f)]
     return out
-def power():
-    s = get('https://www.pse.com/api/sitecore/OutageMap/AnonymoussMapListView')['UnplannedOutageSummary']; return {'customers': s['CustomerAfftectedCount'], 'outages': s['OutageCount']}
-def city_light():
-    e = get('https://utilisocial.io/datacapable/v2/p/scl/map/events'); return {'customers': sum(x.get('numPeople') or 0 for x in e), 'outages': len(e)}
 def metro():
     heads = [e['alert']['header_text']['translation'][0]['text'] for e in get('https://s3.amazonaws.com/kcm-alerts-realtime-prod/alerts_enhanced.json')['entity'] if e.get('alert')]
     return [h for h in heads if re.search(r'\b(snow|ice|icy|slush)\b', h, re.I)][:30]
@@ -91,7 +87,7 @@ def attempt(f):
 def when(kind, r): return r[{'kc_trucks': 0, 'seattle_trucks': 0, 'wires_down': 0, 'crash_calls': 0, 'state_alerts': 0, 'news': 0, 'snow_reports': 0, 'closures': 2}.get(kind, 1)]
 
 def main(out, dry=False):
-    with ThreadPoolExecutor(4) as ex: got = {k: (v, e) for k, v, e in ex.map(attempt, ROWS + [power, city_light, metro, posts])}
+    with ThreadPoolExecutor(4) as ex: got = {k: (v, e) for k, v, e in ex.map(attempt, ROWS + [metro, posts])}
     log = {}
     for f in ROWS:
         k = f.__name__; rows, err = got[k]
@@ -102,12 +98,11 @@ def main(out, dry=False):
             p = out / day / f'{k}.ndjson'; old = set(p.read_text().split('\n')) if p.exists() else set(); add = [r for r in dict.fromkeys(rs) if r not in old]; new += len(add)
             if add and not dry: p.parent.mkdir(parents=True, exist_ok=True); p.open('a').write('\n'.join(add) + '\n')
         log[k] = f'{len(rows)} rows, {new} new'
-    pw, cl, me = (got[k] for k in ('power', 'city_light', 'metro')); log.update({k: got[k][1] and 'no answer: ' + got[k][1] or str(got[k][0])[:80] for k in ('power', 'city_light', 'metro', 'posts')})
-    latest = {'at': NOW, 'pse': pw[0], 'scl': cl[0], 'metro': me[0], 'news': [dict(zip(('t', 'site', 'title', 'url'), r)) for r in (got['news'][0] or [])[:12]], 'posts': got['posts'][0]}
+    me = got['metro']; log.update({k: got[k][1] and 'no answer: ' + got[k][1] or str(got[k][0])[:80] for k in ('metro', 'posts')})
+    latest = {'at': NOW, 'metro': me[0], 'news': [dict(zip(('t', 'site', 'title', 'url'), r)) for r in (got['news'][0] or [])[:12]], 'posts': got['posts'][0]}
     people, off = people_sources.read_all(SINCE); log['not connected'] = '; '.join(off.values())
     if not dry:
         out.mkdir(parents=True, exist_ok=True); (out / 'latest.json').write_text(json.dumps(latest)); (out / 'people.json').write_text(json.dumps(people))
-        d = out / text(NOW)[:10]; d.mkdir(exist_ok=True); (d / 'power.ndjson').open('a').write(json.dumps([NOW, pw[0], cl[0]]) + '\n')
         if not (out / 'record.json').exists(): (out / 'record.json').write_bytes((Path(__file__).parent.parent / 'site/data/record.json').read_bytes())
         r = record.update(out, out / 'record.json', reading=NOW); log['record'] = f"{len(r['hours'])} hours, {len(r['warnings'])} warnings"
     for k, v in log.items(): print(f'{k:16} {v}')

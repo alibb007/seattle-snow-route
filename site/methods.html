@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How it works: Seattle Snow Route</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="How Seattle Snow Route works out steepness, snow, routes and the slip level, how each part was checked, and where every number comes from.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/pages.css">
+<script>try{var t=localStorage.getItem('hc-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="page">
+<header class="top"><a class="home" href="./"><img src="img/mark.svg" width="34" height="34" alt="">Seattle Snow Route</a><nav><a href="./">Map</a><a href="findings.html">Findings</a><a href="methods.html" aria-current="page">Methods</a></nav></header>
+<main id="methods"><h1>How it works</h1>
+<ol class="flow">
+<li><span data-i="hill"></span><h2>Steepness</h2><p>Seattle's own number for each block. Elsewhere, the height at both ends over the length.</p><b>163,125 blocks</b><small>Off by 0.45 points on a typical block, checked on 23,617 Seattle blocks</small></li>
+<li><span data-i="snow"></span><h2>Snow</h2><p>People's measurements and the height of the street. In the mountains, NOAA's snowfall grid.</p><b data-n="snow"></b><small data-n="miss"></small></li>
+<li><span data-i="route"></span><h2>Route</h2><p>One search for the quickest way, one where steep and snowy pieces cost more. Both run in your browser.</p><b>182,125 pieces of road</b><small>Distances within 10% of another router on 7 trips</small></li>
+<li><span data-i="crash"></span><h2>Past crashes</h2><p>Police reports with ice, snow or slush on the road. Same source and same years for every town.</p><b data-n="crash"></b><small>2018 to 2023</small></li>
+<li><span data-i="chart"></span><h2>Slip level</h2><p>The steepest part of the way and the snow there. We chose the bands. Crashes step up at the same 10% and 15%.</p><b>Low, Medium, High</b><small>Never a promise</small></li>
+</ol>
+<section class="bands" aria-label="What makes the slip level">
+<div class="l2"><h2>High</h2><p>15% or steeper</p><p>10% with 2 in of snow</p><p>The county closed a road on the way</p></div>
+<div class="l1"><h2>Medium</h2><p>10% or steeper</p><p>5% with 2 in of snow</p><p>4 in of snow anywhere</p></div>
+<div class="l0"><h2>Low</h2><p>None of these</p><p>Flat roads can hold ice too</p></div>
+</section>
+<h2 id="car">How your car counts</h2>
+<ul class="rules">
+<li><span data-c="chains"></span><div><b>Chains</b><p>High to Medium on a snowy way under 20%. In a 1981 state test they gripped snow .27 against .15 for plain tires.</p></div></li>
+<li><span data-c="summer"></span><div><b>Summer tires</b><p>One level up on snow.</p></div></li>
+<li><span data-c="winter"></span><div><b>Winter tires</b><p>No change. They grip better, but four tests put the gain anywhere from 0 to 35%.</p></div></li>
+<li><span data-c="four"></span><div><b>All-wheel drive</b><p>No change. In the state test it helped a car start and did not help it stop.</p></div></li>
+<li><span data-c="gap"></span><div><b>Room under the car</b><p>One level up when the snow is deeper than 5 in for a car or 8 in for an SUV.</p></div></li>
+</ul>
+<p class="note">The tests: <a href="https://public.websites.umich.edu/~umtriswt/PDF/SWT-2016-10.pdf">University of Michigan, 2016</a> and <a href="https://www.wsdot.wa.gov/research/reports/fullreports/551.1.pdf">Washington State DOT report 551.1</a>. The moving car is a drawing of the slip level.</p>
+<h2>How we checked it</h2>
+<div class="checks" id="checks"></div>
+<h2>What it cannot tell you</h2>
+<ul class="limits"><li>What the road is like this minute. The snow number is what fell, and some may have melted since.</li><li>Your own chance of a crash.</li><li>Plow routes in towns where we found no map file: Renton, Sammamish, Issaquah, Shoreline, Bothell, Federal Way, Auburn and Woodinville.</li><li>911 calls and service requests outside Seattle. We found no other city that publishes them, so they have their own layer and never count toward a route unless you switch it on.</li><li>X and Reddit posts. Both need a paid or registered key.</li></ul>
+<p class="warn"><span data-i="info"></span><span>Made from public records, with no promise that it is right. Look at the road itself, and follow the city's and county's own notices.</span></p>
+<h2 id="sources">Sources and their terms</h2>
+<ul class="terms cols" id="terms"></ul>
+<p class="note">Transit scheduling, geographic, and real-time data provided by permission of King County.</p></main>
+<script type="module" src="js/methods.js"></script>
+</body>
+</html>

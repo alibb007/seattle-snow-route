@@ -5,8 +5,8 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Source | Used for | Deciding sentence | Where |
 |---|---|---|---|
 | City of Seattle, streets and plow layers | Steepness, routes, plow positions | "The City of Seattle makes no representation or warranty as to its accuracy" (no licence text on the route and plow layers) | [open data](https://data-seattlecitygis.opendata.arcgis.com/) |
-| City of Seattle, collisions (SDOT, all years) | Past crashes: date, road surface, place, how many hurt. No case number and nothing about people | "The City of Seattle makes no representation or warranty as to its accuracy, and in particular, its accuracy as to labeling, dimensions, contours, property boundaries, or placement or location of any map feature thereof." | [collisions](https://data-seattlecitygis.opendata.arcgis.com/datasets/SeattleCityGIS::sdot-collisions-all-years/about) |
-| State crash reports, 2018 to 2023 | Past crashes outside Seattle and on every highway: date, road surface, place, how many hurt | "makes no warranty as to the accuracy of these data". Read from a public copy kept by an engineering firm, David Evans and Associates, because the state's own portal leaves out the road surface | [table](https://services.arcgis.com/gfpXnknjcY6QHKhU/arcgis/rest/services/COVI0012_Crashes_2019to2023/FeatureServer) |
+| City of Seattle, collisions (SDOT, all years) | The hill question asked a second time, 2004 to 2026: date, road surface, place. No case number and nothing about people | "The City of Seattle makes no representation or warranty as to its accuracy, and in particular, its accuracy as to labeling, dimensions, contours, property boundaries, or placement or location of any map feature thereof." | [collisions](https://data-seattlecitygis.opendata.arcgis.com/datasets/SeattleCityGIS::sdot-collisions-all-years/about) |
+| State crash reports, 2018 to 2023 | Past crashes in the whole county: date, hour, road surface, weather, place, first thing hit, kind of vehicle, how many hurt | "makes no warranty as to the accuracy of these data". Read from a public copy kept by an engineering firm, David Evans and Associates, because the state's own portal leaves out the road surface | [table](https://services.arcgis.com/gfpXnknjcY6QHKhU/arcgis/rest/services/COVI0012_Crashes_2019to2023/FeatureServer) |
 | Seattle service requests | Snow and ice, branches | "Public Domain" | [5ngg-rpne](https://data.seattle.gov/d/5ngg-rpne) |
 | Seattle Fire 911 | Wires down, crash calls | "Public Domain" | [kzjm-xkqj](https://data.seattle.gov/d/kzjm-xkqj) |
 | King County GIS | Streets, the road network for routes, routes, plows, closures, cameras, shapes | "Any sale of this map or information on this map is prohibited except by written permission of King County." | [terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) |
@@ -19,8 +19,8 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Iowa Environmental Mesonet | Snow reports | "in the public domain and may be used freely by anyone for any lawful purpose" | [disclaimer](https://mesonet.agron.iastate.edu/disclaimer.php) |
 | CoCoRaHS | Snow measurements | Creative Commons Attribution 4.0 | [data usage](https://www.cocorahs.org/Content.aspx?page=DataUsage) |
 | National Weather Service | Warnings, hourly forecast | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
+| NOAA National Snowfall Analysis | Snow in the mountains, and how it built up every 6 hours | "may be used without charge for any lawful purpose" | [maps](https://www.nohrsc.noaa.gov/snowfall_v2/) |
 | US Geological Survey | Heights | "considered to be in the U.S. Public Domain" | [credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) |
-| Seattle City Light, Puget Sound Energy | Totals only | No terms found | [City Light](https://www.seattle.gov/city-light/outages), [PSE](https://www.pse.com/outage/outage-map) |
 | Washington State DOT | Camera pictures | "Copyright WSDOT © 2026"; no sentence found about showing the pictures | [traffic services](https://wsdot.wa.gov/traffic/api/) |
 | Washington State DOT, road alerts | Trees down, crashes, closures on state roads | No terms found | [service](https://data.wsdot.wa.gov/arcgis/rest/services/TravelInformation/TravelInfoRoadAlerts/FeatureServer) |
 | Local news feeds | Title, time and link of eight sites' winter stories | Each site keeps its own rights | listed in `tools/snapshot.py` |
@@ -31,7 +31,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 
 - **Kirkland:** its street status feed says "all rights reserved". Ask the city, or switch it off (README, How it runs).
 - **Bellevue and King County:** fine for a free page with no sales. No adverts and no paid version without their written yes.
-- **WSDOT, Redmond, Burien, City Light, PSE:** no sentence that allows or forbids. A short e-mail to each would settle it.
+- **WSDOT, Redmond, Burien:** no sentence that allows or forbids. A short e-mail to each would settle it.
 
 ## Tried, not used
 
@@ -45,8 +45,10 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Seattle road temperature | Its newest row is from June 2026 |
 | Seattle plow map | Answers, but had no rows on 22 December. Its record of this storm is gone |
 | Kirkland vehicle feed | Shows vehicle numbers. Never used |
-| PSE, Metro alerts | A web page may not read them directly, so only the 15-minute saver can |
+| Puget Sound Energy outage map | Its terms do not allow programs to read it, so it is not used. City Light covers Seattle only, so power is left out |
+| WSDOT traffic events map | Marked "not for sharing publicly". Not used |
+| Metro alerts | A web page may not read them directly, so only the 15-minute saver can |
 
 ## What is kept
 
-Reports are saved as time, place on the map and kind. No name, handle, street address or request number. Outages are saved as totals.
+Residents' reports and 911 calls are saved as time, place on the map and kind. No name, handle, street address or request number. State road alerts and county closures keep the agency's own public text, which names the road.

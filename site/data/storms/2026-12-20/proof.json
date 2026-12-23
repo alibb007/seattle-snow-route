@@ -18,12 +18,12 @@
    69
   ],
   "other": [
-   139,
+   173,
    1182
   ],
-  "odds": 4.26,
-  "p": 3.9e-07,
-  "p_vs_blocks": 7.2e-06
+  "odds": 3.31,
+  "p": 2.1e-05,
+  "p_vs_blocks": 0.00049
  },
  "all_blocks": {
   "steep": [
@@ -31,32 +31,32 @@
    23876
   ],
   "steep_snowy": [
-   3480,
+   4415,
    23876
   ],
   "snowy": [
-   11220,
+   13392,
    23876
   ]
  },
  "snowy": {
   "snow": [
-   58,
+   63,
    69
   ],
   "other": [
-   589,
+   687,
    1182
   ],
-  "odds": 5.31,
-  "p": 1.6e-08,
-  "p_vs_blocks": 2.5e-10
+  "odds": 7.57,
+  "p": 3.5e-09,
+  "p_vs_blocks": 1.9e-10
  },
  "inches": {
-  "snow": 2.6,
-  "other": 1.8,
-  "blocks": 1.7,
-  "p": 2.4e-08
+  "snow": 2.9,
+  "other": 2.1,
+  "blocks": 2.0,
+  "p": 1.3e-08
  },
  "other_settings": [
   {
@@ -195,42 +195,42 @@
    {
     "name": "NE Union Hill Rd & NE 196th to 204th Pl NE",
     "steepest": 10,
-    "est": 2.4
+    "est": 2.6
    },
    {
     "name": "NE Novelty Hill Rd between Cedar Park Cres NE and 208th Ave NE",
     "steepest": 8,
-    "est": 4.4
+    "est": 4.7
    },
    {
     "name": "SE High Point Way north of 277th Way SE to the I-90 entry",
     "steepest": 5,
-    "est": 5.7
+    "est": 5.8
    },
    {
     "name": "SE 224th St between 148th Ave SE & 152nd Ave SE",
     "steepest": 8,
-    "est": 4.7
+    "est": 5.1
    },
    {
     "name": "Avondale Rd NE from NE 140th St to NE 133rd St",
     "steepest": 5,
-    "est": 2.0
+    "est": 2.2
    },
    {
     "name": "Fay Rd NE & NE Big Rock Rd",
     "steepest": 9,
-    "est": 4.1
+    "est": 3.9
    },
    {
     "name": "S 277th St between S Star Lake Rd & Military Rd S",
     "steepest": 11,
-    "est": 2.5
+    "est": 2.6
    },
    {
     "name": "SE Auburn Black Diamond Rd between148th Way SE & SE Lake Holm Rd",
     "steepest": 4,
-    "est": 1.0
+    "est": 1.1
    },
    {
     "name": "Preston Fall City Rd SE & SE 85th Pl",
@@ -240,17 +240,17 @@
    {
     "name": "SE May Valley Rd between SE 112th St & 175th Ave SE",
     "steepest": 2,
-    "est": 4.1
+    "est": 4.4
    },
    {
     "name": "NE Big Rock Rd NE between Batten Rd NE & 28440 NE Big Rock Rd",
     "steepest": 3,
-    "est": 4.6
+    "est": 4.7
    },
    {
     "name": "Ames Lake Rd between W Snoqualmie Valley Rd NE & NE Union Hill Rd",
     "steepest": 6,
-    "est": 2.8
+    "est": 3.0
    },
    {
     "name": "Preston Fall City Rd & 328th Way SE",
@@ -260,12 +260,12 @@
    {
     "name": "Lake Alice Road Near House 5610",
     "steepest": 5,
-    "est": 4.3
+    "est": 4.4
    },
    {
     "name": "SE Issaquah-Fall City Rd B/T 308th Ave SE and 316th Ave SE",
     "steepest": 6,
-    "est": 3.2
+    "est": 3.1
    },
    {
     "name": "216th Ave NE and NE 146th Pl",
@@ -275,7 +275,7 @@
    {
     "name": "Preston Fall City Rd SE B/T 328th Ave SE and house # 8425",
     "steepest": 5,
-    "est": 3.7
+    "est": 3.8
    },
    {
     "name": "SE 47th St B/T Preston Fall City Rd SE and Cemetary Road",
@@ -289,7 +289,7 @@
    "name": "Highland Park Way SW hill",
    "steepest": 11,
    "block": "Highland Park Way SW, West Marginal Way SW to SW Othello St",
-   "est": 1.4,
+   "est": 1.6,
    "note": "Closed 20 Dec, trees down",
    "id": 7171,
    "at": [
@@ -302,7 +302,7 @@
    "name": "SW Barton St, up to Delridge",
    "steepest": 16,
    "block": "SW Barton St, 23rd Ave SW to 24th E Ave SW",
-   "est": 3.0,
+   "est": 3.2,
    "note": "Buses stuck 20 Dec",
    "id": 15101,
    "at": [
@@ -315,7 +315,7 @@
    "name": "SW Henderson St at 25th",
    "steepest": 8,
    "block": "SW Henderson St, 24th Ave SW to 25th Ave SW",
-   "est": 2.7,
+   "est": 2.8,
    "note": "Buses stuck 20 Dec",
    "id": 15411,
    "at": [
@@ -328,7 +328,7 @@
    "name": "SW Hanford St, California to 42nd",
    "steepest": 8,
    "block": "SW Hanford St, 42nd Ave SW to California Ave SW",
-   "est": 3.0,
+   "est": 3.3,
    "note": "Blocked 20 Dec, tree and pole down",
    "id": 15390,
    "at": [

@@ -15,6 +15,4 @@ save('snow_reports', both(had('snow_reports', []), [dict(zip(('t', 'in', 'lon', 
 c = {}
 for i, name, s, e, why, line in rows('closures'): x = c.setdefault(i, {'name': name, 'start': s, 'end': None, 'reason': why, 'lines': []}); x['end'] = e or x['end']; x['lines'] += [line] if line not in x['lines'] else []
 new = {(x['name'], x['start']) for x in c.values()}; save('closures_kc', [x for x in had('closures_kc', []) if (x['name'], x['start']) not in new] + list(c.values()))
-p = rows('power'); was = {x['who']: x for x in had('power', [])}; best = lambda k: max((r for r in p if r[k]), key=lambda r: r[k]['customers'], default=None)
-new = {w: {'who': w, 'at': r[0], **r[k]} for w, k in (('Puget Sound Energy', 1), ('Seattle City Light', 2)) for r in [best(k)] if r}
-save('power', [max((x for x in (was.get(w), new.get(w)) if x), key=lambda x: x['customers']) for w in dict.fromkeys([*was, *new])])
+save('state_alerts', both(had('state_alerts', []), rows('state_alerts')))

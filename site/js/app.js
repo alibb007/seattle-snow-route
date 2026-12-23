@@ -7,6 +7,8 @@ import * as card from './card.js';
 import * as panels from './panels.js';
 import { KINDS } from './people.js';
 import { km } from './snow.js';
+import * as snowmap from './snowmap.js';
+import * as show_ from './play.js';
 import { make, style, LOOK, STEPS } from './map.js';
 import * as roads from './route.js';
 import { empty, sum } from './car.js';
@@ -14,8 +16,8 @@ import { empty, sum } from './car.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
 const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
-const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: true, people: true, cams: false, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
-const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Cameras', 'cam']];
+const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: false, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
+const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Live Cameras', 'cam']];
 let story = false, before = null;
 let map, storms = [], which = null, shown = null, playing = 0, from = null;
 const say = t => { $('#say').textContent = ''; requestAnimationFrame(() => $('#say').textContent = t); $('#say').classList.toggle('on', !!t); clearTimeout(say.z); say.z = setTimeout(() => $('#say').classList.remove('on'), 5000); };
@@ -26,7 +28,10 @@ $$('[data-i]').forEach(e => e.innerHTML = icon(e.dataset.i, 20));
 for (const [id, i] of [['zin', 'plus'], ['zout', 'minus'], ['me', 'me'], ['swap', 'swap'], ['tl-b', 'left'], ['tr-b', 'right'], ['north', 'north']]) $('#' + id).innerHTML = icon(i);
 
 const keep = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }, kept = k => { try { return localStorage.getItem(k); } catch { return null; } };
-function draw() { map.setStyle(style(S), { diff: true }); }
+function draw() { paintSnow(); map.setStyle(style(S), { diff: true }); }
+function paintSnow() { const D = S.data; if (!D?.pic || !D.snow?.grid) return false; return snowmap.paint(D.snow, D.pic.bands, LOOK[S.theme].snow, S.t); }
+// The picture is a canvas: after it changes, the map has to take it up again
+function letItSnow() { if (paintSnow()) { const s = map.getSource('snow'); if (s?.play) { s.play(); s.pause(); } } }
 function chrome() {
   $('#theme').innerHTML = icon(S.theme === 'dark' ? 'sun' : 'moon'); $('#theme').setAttribute('aria-label', S.theme === 'dark' ? 'Use light colours' : 'Use dark colours');
   $('.when').innerHTML = [...storms.map(s => [s.id, s.name]), ['now', 'Now']].map(([id, n]) => `<button data-when="${id}" aria-pressed="${id === which}">${n}</button>`).join('');
@@ -37,61 +42,69 @@ function chrome() {
 function legend() {
   const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
-    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>Snow estimate, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 4 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
-    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.rest.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
+    + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>Snow estimate, inches</b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
+    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
 }
 // ---- time in the storm
-const countAt = t => { const p = S.data.people; let a = 0, b = p.length; while (a < b) { const m = (a + b) >> 1; p[m].t <= t ? a = m + 1 : b = m; } return a; };
+const count = (k, t) => S.data.people.filter(r => r.kind === k && r.t <= t).length;
 const newest = D => { const a = D.seen.features.map(f => f.properties), b = a.filter(p => !p.about), t = Math.max(...(b.length ? b : a).map(p => p.t)); return (b.length ? time.stamp : time.hour)(t); };
 function timebar() {
   const D = S.data, el = $('#time');
   if (!D) { el.innerHTML = ''; return; }
   if (D.live) {
-    const bad = Object.values(D.status).filter(s => s.n === null), al = D.alerts || [], sv = D.saved;
+    const bad = Object.values(D.status).filter(s => s.n === null), al = D.alerts || [], sv = D.saved, wide = D.people.filter(r => !r.sea).length;
     el.className = 'now';
     el.innerHTML = `<div class="nowrow"><b>Last 24 hours, read ${time.clock(D.to)}</b><button id="again">Read again</button></div><ul>
       <li>${icon('snow')}<span>${al.length ? al.map(a => esc(a.name)).join('. ') : D.status.nws.n === null ? 'Warnings did not answer' : 'No Weather Service warning in the county'}</span></li>
       <li>${icon('plow')}<span>${D.seen.features.length ? `Last plow record ${newest(D)}` : 'No plow record'}</span></li>
-      <li>${icon('chat')}<span>${D.people.length} report${D.people.length === 1 ? '' : 's'}</span></li>
-      <li>${icon('wires')}<span>${D.scl.outages === null ? 'City Light did not answer' : `${D.scl.customers.toLocaleString('en-US')} without power (Seattle City Light)`}</span></li>
-      ${sv?.pse ? `<li>${icon('wires')}<span>${sv.pse.customers.toLocaleString('en-US')} without power (Puget Sound Energy, ${time.clock(sv.at)})</span></li>` : ''}
+      <li>${icon('chat')}<span>${wide} report${wide === 1 ? '' : 's'} across the county</span></li>
       ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}</ul>
-      ${bad.length ? `<p>${bad.length} of ${Object.keys(D.status).length} feeds did not answer. <button data-panel="data">Which ones</button></p>` : ''}`;
+      ${bad.length ? `<p>${bad.length} of ${Object.keys(D.status).length} feeds did not answer. <button data-panel="status">Which ones</button></p>` : ''}`;
     $('#again').onclick = () => load('now');
     return;
   }
-  const H = 3600, n = Math.ceil((D.to - D.from) / H), b = Array(n).fill(0);
-  for (const r of D.people) { const i = Math.floor((r.t - D.from) / H); if (i >= 0 && i < n) b[i]++; }
-  const top = Math.max(...b, 1);
+  const H = 3600, n = Math.ceil((D.to - D.from) / H), b = D.snow.grid ? panels.falling(D.snow, D.from, D.to) : Array(n).fill(0);   // snow coming down, hour by hour
+  const top = Math.max(...b, 1e-9);
   el.className = '';
-  el.innerHTML = `<button class="ib play" id="play" aria-label="Play the storm">${icon('play')}</button><div class="track"><p><b id="tl"></b><span id="tn"></span></p><svg viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${b.map((v, i) => v ? `<rect data-h="${i}" x="${i + .1}" y="${(20 - v / top * 20).toFixed(2)}" width=".8" height="${(v / top * 20).toFixed(2)}"/>` : '').join('')}</svg><input type="range" id="tr" min="${D.from}" max="${D.to}" step="900" aria-label="Time in the storm"></div>`;
-  $('#tr').value = S.t; $('#tr').oninput = e => { stop(); at(+e.target.value); }; $('#play').onclick = () => playing ? stop() : play();
+  el.innerHTML = `<button class="ib play" id="play" aria-label="Play the storm">${icon('play')}</button><div class="track"><p><b id="tl"></b><span id="tn"></span></p><svg viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${b.map((v, i) => v > top * .004 ? `<rect data-h="${i}" x="${i + .1}" y="${(20 - v / top * 20).toFixed(2)}" width=".8" height="${(v / top * 20).toFixed(2)}"/>` : '').join('')}</svg><input type="range" id="tr" min="${D.from}" max="${D.to}" step="900" aria-label="Time in the storm"></div>`;
+  $('#tr').value = S.t; $('#tr').oninput = e => { stop(); show_.hide(); at(+e.target.value); }; $('#play').onclick = () => playing ? stop() : play();
   label();
 }
 function label() {
   const D = S.data; if (!D || D.live) return;
   $('#tl').textContent = time.long(S.t); $('#tr').setAttribute('aria-valuetext', time.long(S.t));
-  const c = countAt(S.t); $('#tn').textContent = `${c} report${c === 1 ? '' : 's'}`;
+  const c = count('shut', S.t); $('#tn').textContent = `${c} county road closure${c === 1 ? '' : 's'}`;
   $$('#time rect').forEach(r => r.classList.toggle('on', D.from + r.dataset.h * 3600 < S.t));
 }
 function at(t) {
   S.t = Math.min(S.data.to, Math.max(S.data.from, t));
   if (map.getLayer('people')) {
-    const up = ['<=', ['get', 't'], S.t];
-    map.setFilter('people', up); map.setFilter('seen', up); map.setFilter('fresh', ['all', up, ['>', ['get', 't'], S.t - 3600]]); map.setFilter('shut', ['all', up, ['>', ['get', 'end'], S.t]]);
+    const up = ['<=', ['get', 't'], S.t], L = S.layers, some = L.sea ? (L.people ? up : ['all', up, ['has', 'sea']]) : ['all', up, ['!', ['has', 'sea']]];
+    map.setFilter('people', some); map.setFilter('seen', up); map.setFilter('fresh', ['all', some, ['>', ['get', 't'], S.t - 3600]]); map.setFilter('shut', ['all', up, ['>', ['get', 'end'], S.t]]);
   }
-  label(); if (!playing) again();
+  letItSnow(); label(); if (!playing) again();
 }
-function play() {
-  if (S.t >= S.data.to) at(S.data.from);
-  const step = (S.data.to - S.data.from) / (calm.matches ? 12 : 100);
-  playing = setInterval(() => { at(S.t + step); $('#tr').value = S.t; if (S.t >= S.data.to) stop(); }, calm.matches ? 1200 : 160);
+// The first 14 hours, when the lowlands got their snow, take most of the time; the rest goes by quickly
+const LONG = 26000, QUICK = .62;
+function play(again_) {
+  const D = S.data, first = Math.min(14 * 3600, (D.to - D.from) / 2); if (again_ || S.t >= D.to - 1) at(D.from);
+  // From the beginning, show the whole county: the mountains and the lowlands tell different stories
+  if (again_ && !S.tilt) map.fitBounds([[-122.5, 47.22], [-121.33, 47.77]], { padding: small.matches ? { top: 190, bottom: 120, left: 0, right: 0 } : { top: 150, bottom: 110, left: 40, right: 110 }, duration: calm.matches ? 0 : 1500 });
+  if (small.matches && story) hide(); else if (story) { $('#card').hidden = true; document.body.classList.remove('has-card'); }
+  const share = t => t < D.from + first ? (t - D.from) / first * QUICK : QUICK + (t - D.from - first) / (D.to - D.from - first) * (1 - QUICK), when = p => p < QUICK ? D.from + p / QUICK * first : D.from + first + (p - QUICK) / (1 - QUICK) * (D.to - D.from - first);
+  const p0 = share(S.t), t0 = performance.now(), beat = calm.matches ? 1300 : 130; let was = S.t; stop();
+  const tick = () => {
+    const t = when(Math.min(1, p0 + (performance.now() - t0) / LONG)); at(t); $('#tr').value = S.t; show_.tell(D, S.t);
+    if (!calm.matches) for (const r of D.people) if (r.t > was && r.t <= S.t && (r.sea ? S.layers.sea : S.layers.people)) show_.pop(r);
+    was = S.t; if (S.t >= D.to) stop(true);
+  };
+  playing = setInterval(tick, beat); if (!calm.matches) show_.start(map, D, () => S.t, () => S.theme === 'dark'); else document.body.classList.add('playing'); tick();
   $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Pause');
 }
-function stop() { if (!playing) return; clearInterval(playing); playing = 0; if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
+function stop(end) { if (!playing) return; clearInterval(playing); playing = 0; show_.stop(end); if ($('#play')) { $('#play').innerHTML = icon('play'); $('#play').setAttribute('aria-label', 'Play the storm'); } again(); }
 
 async function load(id) {
-  stop(); which = id; const mine = id;
+  stop(); show_.hide(); which = id; const mine = id;
   document.body.classList.add('busy');
   try {
     let D;
@@ -99,8 +112,8 @@ async function load(id) {
     else D = await feeds.storm(storms.find(s => s.id === id));
     if (which !== mine) return;
     D.old = D.live && D.to - Math.max(...storms.map(s => s.to)) < 3 * 86400;   // a storm ended less than three days ago
-    S.data = D; S.t = D.to; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
-     S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}) })));
+    S.data = D; S.t = D.to; if (!D.live) S.past = D; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
+     S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}), ...(r.sea ? { sea: 1 } : {}) })));
     chrome(); draw(); timebar(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
   } catch (e) { console.error(e); say('That did not load. Try once more.'); $('#time').innerHTML = '<div class="nowrow"><b>The storm records did not load</b><button id="retry">Try again</button></div>'; $('#retry').onclick = () => load(id); }
   finally { if (which === mine) document.body.classList.remove('busy'); }
@@ -126,7 +139,7 @@ function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.w
 function hello() { if (S.way || shown) return; show(card.story(S)); story = true; }
 // With a route on the map the form folds to one line, and the pins step aside so the way can be seen
 function fold() { const on = !!S.way; document.body.classList.toggle('has-way', on); document.body.classList.remove('editing');
-  if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
+  if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = S.layers.sea = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
 function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); shown = null; setPick(null); }
 function setPick(id) { S.pick = id; if (map.getLayer('pick-o')) map.setFilter('pick-o', ['==', ['get', 'i'], id || -1]); }
 function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); }
@@ -270,7 +283,7 @@ document.addEventListener('click', e => {
   if (b.dataset.end && shown?.p) { const p = shown.p, at = shown.at, k = b.dataset.end; setEnd(k, { at, id: p.i, name: `${p.n}${p.b ? ', ' + p.b.split(' to ')[0] : p.k ? ' ' + p.k : ''}` }); if (!S.way && !(ends.from && ends.to)) say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); }
   if (b.dataset.here && spot) { const v = spot, k = b.dataset.here; ask(); setEnd(k, v); if (!S.way && !(ends.from && ends.to)) { if (story) hide(); say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); } return; }
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
-  if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(play); else { at(S.data.from); $('#tr').value = S.t; stop(); play(); } }
+  if ('play' in b.dataset) { closePanel(); if (S.way) closeCard(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
   if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
   if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); if (b.dataset.layer === 'cams' && S.layers.cams && map.getZoom() < 11) say('Zoom in to see the cameras.'); }
   if ('tilt' in b.dataset) { S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
@@ -283,7 +296,7 @@ $('#layers-b').onclick = () => menu(!$('.tools').classList.contains('open'));
 function retheme() { S.theme = themeNow(); chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind); }
 $('#theme').onclick = () => { root.dataset.theme = S.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('hc-theme', root.dataset.theme); } catch {} retheme(); $('#theme').focus(); };
 darkQ.addEventListener('change', retheme); new MutationObserver(() => { if (themeNow() !== S.theme && map) retheme(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-$('#credit').innerHTML = `Seattle, King County, USGS, <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a> <button data-panel="data">No promise that it is right</button>`;
+$('#credit').innerHTML = `Seattle, King County, USGS, <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a> <a href="methods.html">No promise that it is right</a>`;
 
 // ---- start
 try {
@@ -291,9 +304,10 @@ try {
   storms = st; S.camRows = cams; S.cams = FC(cams.map((c, n) => pt([c[1], c[2]], { n })));
   const big = ['Seattle', 'Bellevue', 'Redmond', 'Kirkland', 'Renton', 'Kent', 'Federal Way', 'Issaquah', 'Sammamish', 'Shoreline', 'Auburn', 'Woodinville', 'North Bend', 'Enumclaw'];
   S.towns = FC(places.filter(p => p[3]).map(p => pt([p[1], p[2]], { n: p[0], k: p[3], r: big.includes(p[0]) ? big.indexOf(p[0]) : 50 })));
-  S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[7] })).filter(f => f.properties.c));   // the same years for the whole county
+  S.crash = await once('data/crashes.json').catch(() => null); if (S.crash) S.ice = FC(S.crash.spots.map((p, n) => pt([p[0], p[1]], { n, c: p[2] })));
   try { S.car = JSON.parse(kept('hc-car')); } catch {} carButton(); wipes();
   which = storms[0].id; chrome();
+  for (const l of ['wheel', 'drag']) $('#show').addEventListener(l, e => e.stopPropagation());
   map = await make(S); if (location.hostname === "localhost") window.__map = map;
   $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut();
   $('#me').onclick = () => whereAmI().then(c => go(c, 16, 0), say);

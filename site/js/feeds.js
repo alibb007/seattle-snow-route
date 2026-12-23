@@ -1,4 +1,5 @@
 // Everything the map draws comes from here, in one shape for a saved storm and for "now".
+import * as snowmap from './snowmap.js';
 import { json, once } from './net.js';
 import { PEOPLE } from './people.js';
 import { fit, inBox } from './snow.js';
@@ -27,9 +28,10 @@ export async function storm(s) {
   const seen = [], byBlock = new Map();
   for (const w of s.plows.filter(w => !off.includes(w))) for (const [i, t, c] of plows[w] || []) { seen.push(line(pairs(c), { t, w })); byBlock.set(i, { t, w }); }
   const files = { snow, reports };
-  return { id: s.id, live: false, from: s.from, to: s.to, name: s.name, snow, proof, power: reports.power,
-    pic: { ...pic, url: t => `${D}snow_${t}.png` },
-    seen: FC(seen), byBlock, people: PEOPLE.filter(p => !p.off).flatMap(p => p.storm(files)).sort((a, b) => a.t - b.t),
+  await snowmap.load(D + 'snow.png', pic, snow);
+  return { id: s.id, live: false, first: snow.first, from: s.from, to: s.to, name: s.name, snow, proof, 
+    pic: pic,
+    seen: FC(seen), byBlock, people: PEOPLE.filter(p => !p.off).flatMap(p => p.storm(files).map(r => p.sea ? { ...r, sea: 1 } : r)).sort((a, b) => a.t - b.t),
     closures: FC(reports.closures.flatMap(c => c.lines.map(l => line(l, { t: c.start, end: c.end || 4e9, name: c.name })))) };
 }
 
@@ -42,7 +44,6 @@ const LIVE = {
   shut: { name: 'County road closures', read: async () => (await all(K + 'KingCo_Road_Alerts/MapServer/2/' + q('1=1', '*'))).map(f => { const p = {}; for (const k in f.properties) p[k.split('.').pop()] = f.properties[k]; return [f, p]; })
     .filter(([, p]) => p.ActualClosedDate && p.ActualClosedDate < Date.now() && (!p.ActualOpenDate || p.ActualOpenDate > Date.now())).flatMap(([f, p]) => lines(f.geometry).map(c => line(c, { t: p.ActualClosedDate / 1000, end: 4e9, name: (p.LocationLimits || '').replace(/\s+/g, ' ') }))) },
   nws: { name: 'Weather Service warnings', read: async () => (await json('https://api.weather.gov/alerts/active?zone=WAC033')).features.map(f => ({ name: f.properties.event + ((f.properties.geocode?.UGC || []).some(z => z === 'WAZ315' || z === 'WAC033') ? '' : ', outside Seattle'), until: f.properties.ends || f.properties.expires })) },
-  scl: { name: 'Seattle City Light outages', read: async () => (await json('https://utilisocial.io/datacapable/v2/p/scl/map/events')).map(e => e.numPeople || 0) },
 };
 // Will it freeze? The Weather Service's own hours for that spot, up to 12 ahead. wet: rain or snow today, snow reported in the last day, or rain likely
 export async function sky([lon, lat], D) {
@@ -62,19 +63,19 @@ export async function heightFt(lon, lat) {
 export async function live(told) {
   const at = now(), since = at - 86400, cfg = await once('config.json').catch(() => ({})), out = {}, status = {};
   const net = { json, saves: f => cfg.saves ? json(cfg.saves + f) : Promise.reject(new Error('no saves')) };
-  const jobs = [...Object.entries(LIVE).filter(([id]) => !(cfg.off || []).includes(id.replace('plow-', ''))).map(([id, f]) => [id, f.name, f.read]), ...PEOPLE.filter(p => !p.off).map(p => [p.id, p.name, () => p.live(net, since)])];
-  if (cfg.saves) jobs.push(['saved', 'Puget Sound Energy and Metro', async () => { const d = await net.saves('latest.json'); return [d]; }]);
+  const jobs = [...Object.entries(LIVE).filter(([id]) => !(cfg.off || []).includes(id.replace('plow-', ''))).map(([id, f]) => [id, f.name, f.read]), ...PEOPLE.filter(p => !p.off && !p.pins).map(p => [p.id, p.name, () => p.live(net, since)])];
+  if (cfg.saves) jobs.push(['saved', 'King County Metro', async () => { const d = await net.saves('latest.json'); return [d]; }]);
   await Promise.all(jobs.map(async ([id, name, read]) => {
     try { out[id] = await read(); status[id] = { name, n: out[id].length, at: now() }; }
     catch { out[id] = []; status[id] = { name, n: null, at: now() }; }
     told?.(Object.keys(status).length, jobs.length);
   }));
   const seen = ['plow-kc', 'plow-red', 'plow-kir', 'plow-sea'].flatMap(k => out[k] || []).filter(f => f.properties.t >= since);
-  const people = PEOPLE.filter(p => !p.off).flatMap(p => out[p.id]).filter(r => r.t >= since).sort((a, b) => a.t - b.t);
+  const people = [...PEOPLE.filter(p => !p.off && !p.pins).flatMap(p => out[p.id].map(r => p.sea ? { ...r, sea: 1 } : r)), ...out.shut.filter((f, i, a) => !i || a[i - 1].properties.name !== f.properties.name).map(f => { const c = f.geometry.coordinates, [lon, lat] = c[Math.floor(c.length / 2)]; return { kind: 'shut', t: f.properties.t, lon, lat, note: f.properties.name }; })].filter(r => r.t >= since).sort((a, b) => a.t - b.t);
   const deep = people.filter(r => r.kind === 'depth' && inBox(r.lon, r.lat));
   let snow = null;
   if (deep.length >= 8) {
     try { const reports = await Promise.all(deep.map(async r => ({ ...r, ft: await heightFt(r.lon, r.lat) }))); snow = { ...fit(reports), capFt: 1500, farKm: 15, soft: 8, reports, miss: null }; if (!(snow.b > 0)) snow = null; } catch { snow = null; }
   }
-  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, seen: FC(seen), byBlock: null, people, closures: FC(out.shut), alerts: out.nws, scl: { outages: status.scl.n, customers: out.scl.reduce((a, b) => a + b, 0) }, saved: out.saved?.[0], status };
+  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, seen: FC(seen), byBlock: null, people, closures: FC(out.shut), alerts: out.nws, saved: out.saved?.[0], status };
 }
