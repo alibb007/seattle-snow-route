@@ -37,7 +37,7 @@ function news(S) {
 export function people(S) {
   const D = S.data, upto = (D?.people || []).filter(r => r.t <= S.t), n = k => upto.filter(r => r.kind === k).length, last = [...upto].reverse().filter(r => r.kind !== 'depth').slice(0, 8);
   const src = p => { const st = D?.status?.[p.id], c = p.id === 'city' ? n('snow') + n('branch') : n(p.id); return `<li class="">${icon(p.icon)}<b>${p.name}</b><span>${p.id === 'road' && !D?.live && !c ? 'Kept since 22 Dec' : st && st.n === null ? 'Did not answer' : c.toLocaleString('en-US')}</span></li>`; };
-  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}.</p><ul class="src">${PEOPLE.map(src).join('')}</ul><p class="sub">Service requests and 911 calls come from Seattle. We found no other city that publishes them, so other towns can look quieter here than they are.</p>
+  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours, and state alerts still active' : 'Up to ' + stamp(S.t)}.</p><ul class="src">${PEOPLE.map(src).join('')}</ul><p class="sub">Service requests and 911 calls come from Seattle. We found no other city that publishes them, so other towns can look quieter here than they are.</p>
   ${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
 }
 // ---- insights: the same tiles as the page

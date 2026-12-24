@@ -304,10 +304,11 @@ async function makeWay(still, told) {
     S.way = { from, to, plan: p, pick: S.way && still ? S.way.pick : p.one ? 'quick' : 'easy' }; layWay(); fold(); draw(); if (!still) { trip++; if (!$('#panel').hidden) closePanel(); showWay(true); } else if (mode() === 'way') again(); weather();
   } catch (e) { console.error(e); if (mine === walk) say('The road network did not load. Try once more.'); } finally { if (mine === walk) document.body.classList.remove('busy'); }
 }
-// In "Now", the forecast at the steepest part. It comes after the card, so a slow answer holds nothing up
+// In "Now", the forecast at the steepest part of each way. It comes after the card, so a slow answer holds nothing up. A walk has no slip level, so it asks nothing
 async function weather() {
-  const W = S.way, D = S.data; if (!W || !D?.live || W.sky) return; const R = W.plan[W.pick], s = R.steps[R.worst] || R.steps[0];
-  const k = await feeds.sky(s.c[Math.floor(s.c.length / 2)], D).catch(() => null); if (!k || S.way !== W || !S.data?.live) return; W.sky = { ...k, when: time.clock(k.at) }; if (mode() === 'way') again();
+  const W = S.way, D = S.data; if (!W || W.plan.foot || !D?.live || W.asked) return; W.asked = true;
+  const ways = W.plan.one ? [W.plan.quick] : [W.plan.quick, W.plan.easy], got = await feeds.sky(ways.map(R => { const s = R.steps[R.worst] || R.steps[0]; return s.c[Math.floor(s.c.length / 2)]; }), D).catch(() => []);
+  if (S.way !== W || !S.data?.live) return; ways.forEach((R, i) => { if (got[i]) R.sky = { ...got[i], when: time.clock(got[i].at) }; }); if (W.plan.one) W.plan.easy.sky = W.plan.quick.sky; if (mode() === 'way') again();
 }
 // The map adds this to the room it already keeps free, so only the difference is passed on
 const less = r => { const p = map.getPadding(); return { top: r.top - p.top, bottom: r.bottom - p.bottom, left: r.left - p.left, right: r.right - p.right }; };

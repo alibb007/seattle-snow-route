@@ -34,9 +34,10 @@ export const PEOPLE = [
       .map(f => ({ kind: 'road', t: f.properties.LastModifiedDate / 1000, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], place: f.properties.EventCategoryDescription, note: String(f.properties.HeadlineMessage || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').slice(0, 220) })) },
   { id: 'depth', name: 'Snow volunteers and watchers', icon: 'depth',
     storm: f => f.snow.reports.map(r => ({ kind: 'depth', t: r.t, lon: r.lon, lat: r.lat, in: r.in, place: r.place })),
-    live: async net => {   // the Weather Service's list, then the CoCoRaHS volunteers it left out
-      const day = iso(Date.now() / 1000).slice(0, 10), [a, b] = await Promise.all([net.json('https://mesonet.agron.iastate.edu/geojson/lsr.geojson?states=WA&hours=24'), net.json('https://mesonet.agron.iastate.edu/api/1/daily.geojson?network=WA_COCORAHS&date=' + day).catch(() => ({ features: [] }))]);
+    live: async (net, since) => {   // the Weather Service's list, then the CoCoRaHS volunteers it left out. They measure around 7 AM, so before that the last day's reports are yesterday's
+      const t = Date.now() / 1000, days = [t, t - 86400].map(x => iso(x).slice(0, 10)), [a, ...b] = await Promise.all([net.json('https://mesonet.agron.iastate.edu/geojson/lsr.geojson?states=WA&hours=24'), ...days.map(d => net.json('https://mesonet.agron.iastate.edu/api/1/daily.geojson?network=WA_COCORAHS&date=' + d).catch(() => ({ features: [] })))]);
       const r = a.features.map(f => f.properties).filter(p => p.wfo === 'SEW' && p.typetext === 'SNOW' && inBox(p.lon, p.lat)).map(p => ({ kind: 'depth', t: Date.parse(p.valid) / 1000, lon: p.lon, lat: p.lat, in: +p.magf, place: p.city }));
-      for (const f of b.features) { const p = f.properties, [lon, lat] = f.geometry?.coordinates || []; if (p.snow >= .1 && inBox(lon, lat) && !r.some(x => km(x.lon, x.lat, lon, lat) < 1.3 && Math.abs(x.in - p.snow) < .15)) r.push({ kind: 'depth', t: fromLocal(day + 'T07:00:00'), lon: +lon.toFixed(2), lat: +lat.toFixed(2), in: +p.snow.toFixed(1), place: p.name }); }
+      b.forEach((d, i) => { const at = fromLocal(days[i] + 'T07:00:00'); if (at < since) return;
+        for (const f of d.features) { const p = f.properties, [lon, lat] = f.geometry?.coordinates || []; if (p.snow >= .1 && inBox(lon, lat) && !r.some(x => km(x.lon, x.lat, lon, lat) < 1.3 && Math.abs(x.in - p.snow) < .15)) r.push({ kind: 'depth', t: at, lon: +lon.toFixed(2), lat: +lat.toFixed(2), in: +p.snow.toFixed(1), place: p.name }); } });
       return r; } },
 ];

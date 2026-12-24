@@ -3,7 +3,8 @@ import * as snowmap from './snowmap.js';
 import { json, once } from './net.js';
 import { PEOPLE } from './people.js';
 import { fit, inBox } from './snow.js';
-import { now } from './time.js';
+import { iso, now } from './time.js';
+import { recent } from './bus.js';
 import { read as wet } from './wet.js';
 const K = 'https://gismaps.kingcounty.gov/arcgis/rest/services/RoadAlerts/';
 const q = (where, fields) => `query?where=${encodeURIComponent(where)}&outFields=${fields}&outSR=4326&geometryPrecision=5&f=geojson`;
@@ -38,11 +39,22 @@ const LIVE = {
   nws: { name: 'Weather Service warnings', read: async () => (await json('https://api.weather.gov/alerts/active?zone=WAC033')).features.map(f => ({ name: f.properties.event + ((f.properties.geocode?.UGC || []).some(z => z === 'WAZ315' || z === 'WAC033') ? '' : ', outside Seattle'), until: f.properties.ends || f.properties.expires })) },
   rivers: { name: 'River gauges', read: wet.rivers }, air: { name: 'Rain and fog', read: wet.air },
 };
-// Will it freeze? The Weather Service's own hours for that spot, up to 12 ahead. wet: rain or snow today, snow reported in the last day, or rain likely
-export async function sky([lon, lat], D) {
-  const p = await json(`https://api.weather.gov/points/${lat.toFixed(3)},${lon.toFixed(3)}`), h = (await json(p.properties.forecastHourly)).properties.periods.slice(0, 12), c = h.reduce((a, x) => x.temperature < a.temperature ? x : a);
-  const rain = await json('https://mesonet.agron.iastate.edu/api/1/currents.json?network=WA_ASOS').then(d => d.data.some(x => ['SEA', 'BFI', 'RNT'].includes(x.station) && x.pday > .005), () => false);
-  return { low: c.temperature, at: Date.parse(c.startTime) / 1000, wet: rain || h.some(x => (x.probabilityOfPrecipitation?.value ?? 0) >= 40) || D.people.some(r => r.kind === 'snow' || r.kind === 'depth') };
+// Did it rain at the airports? Before noon yesterday counts too: rain from last evening is still on the road. null: not known
+const AIRPORTS = ['SEA', 'BFI', 'RNT'], IEM = 'https://mesonet.agron.iastate.edu/api/1/';
+async function rained() {
+  const some = (u, k) => json(IEM + u).then(d => { const l = d.data.filter(x => AIRPORTS.includes(x.station) && x[k] != null); return l.length ? l.some(x => x[k] > .005) : null; }).catch(() => null), t = now();
+  const l = await Promise.all([some('currents.json?network=WA_ASOS', 'pday'), ...(+iso(t).slice(11, 13) < 12 ? [some('daily.json?network=WA_ASOS&date=' + iso(t - 86400).slice(0, 10), 'precip')] : [])]);
+  return l.includes(true) ? true : l.includes(null) ? null : false;
+}
+// Will it freeze? The Weather Service's own hours for each spot, up to 12 ahead; null for a spot that gets no answer. wet: rain or snow lately, or rain likely
+export async function sky(spots, D) {
+  const rain = rained(), snowed = D.people.some(r => r.kind === 'snow' || r.kind === 'depth');
+  return Promise.all(spots.map(async ([lon, lat]) => {
+    try {
+      const p = await json(`https://api.weather.gov/points/${lat.toFixed(3)},${lon.toFixed(3)}`), h = (await json(p.properties.forecastHourly)).properties.periods.slice(0, 12), c = h.reduce((a, x) => x.temperature < a.temperature ? x : a);
+      return { low: c.temperature, at: Date.parse(c.startTime) / 1000, wet: snowed || h.some(x => (x.probabilityOfPrecipitation?.value ?? 0) >= 40) || await rain };
+    } catch { return null; }
+  }));
 }
 export const latest = async () => { const cfg = await once('config.json').catch(() => ({})); return cfg.saves ? json(cfg.saves + 'latest.json').catch(() => null) : null; };
 // Height of the ground from the page's own terrain tiles
@@ -63,12 +75,13 @@ export async function live(told) {
     catch { out[id] = []; status[id] = { name, n: null, at: now() }; }
     told?.(Object.keys(status).length, jobs.length);
   }));
-  const people = [...PEOPLE.filter(p => !p.pins).flatMap(p => out[p.id]), ...out.shut.filter((f, i, a) => !i || a[i - 1].properties.name !== f.properties.name).map(f => { const c = f.geometry.coordinates, [lon, lat] = c[Math.floor(c.length / 2)]; return { kind: 'shut', t: f.properties.t, lon, lat, note: f.properties.name }; })].filter(r => r.t >= since).sort((a, b) => a.t - b.t);
+  // The state lists an alert for as long as it holds, and its time is the last edit: an old one still counts
+  const people = [...PEOPLE.filter(p => !p.pins).flatMap(p => out[p.id]), ...out.shut.filter((f, i, a) => !i || a[i - 1].properties.name !== f.properties.name).map(f => { const c = f.geometry.coordinates, [lon, lat] = c[Math.floor(c.length / 2)]; return { kind: 'shut', t: f.properties.t, lon, lat, note: f.properties.name }; })].filter(r => r.t >= since || r.kind === 'road').sort((a, b) => a.t - b.t);
   const deep = people.filter(r => r.kind === 'depth' && inBox(r.lon, r.lat));
   let snow = null;
   if (deep.length >= 8) {
     try { const reports = (await Promise.all(deep.map(r => heightFt(r.lon, r.lat).then(ft => ({ ...r, ft }), () => null)))).filter(Boolean);   // one past the edge of the height map is left out
       if (reports.length >= 8) snow = { ...fit(reports), capFt: 1500, farKm: 15, soft: 8, reports, miss: null }; if (!(snow?.b > 0)) snow = null; } catch { snow = null; }
   }
-  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, people, closures: FC(out.shut), alerts: out.nws, rivers: out.rivers, air: out.air, saved: out.saved?.[0], status };
+  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, people, closures: FC(out.shut), alerts: out.nws, rivers: out.rivers, air: out.air, saved: recent(out.saved?.[0]), status };
 }

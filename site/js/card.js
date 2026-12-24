@@ -103,7 +103,7 @@ const openShut = (D, T) => (D?.closures?.features || []).filter(f => isShut(f, T
 const closuresKnown = D => !!D && (!D.live || (D.status?.shut && D.status.shut.n !== null));
 const met = new WeakMap();   // the walk along every closed road is done once for a way
 const shutOn = (R, S) => { const D = S.data; if (!D) return []; if (met.get(R)?.D !== D) met.set(R, { D, on: (D.closures?.features || []).filter(f => parts(f.geometry).some(l => along(l, R.coords))) }); return met.get(R).on.filter(f => isShut(f, S.t)); };
-const level = (R, S) => rate(R, shutOn(R, S).length, S.car, S.data?.live ? S.way?.sky : null);
+const level = (R, S) => rate(R, shutOn(R, S).length, S.car, S.data?.live ? R.sky : null);
 // The level at the top of the car panel, so each choice shows what it did
 // The car panel speaks of the way only when it is a drive
 const drove = S => S.way && !S.way.plan.foot;
@@ -146,8 +146,8 @@ export function route(W, S) {
   li.push(row('hill', R.steepM > 15 ? `${miles(R.steepM / 1000)} at 10% or more` : 'Nothing at 10% or more', R.unknownM > 80 ? `${miles(R.unknownM / 1000)} not worked out: bridges and highways` : ''));
   li.push(plowed == null ? row('plow', 'No plow route file for these streets', 'Highways are not counted') : row('plow', `${plowed}% of the streets are on a plow route`, bare > 160 ? `Not counted: highways, and ${miles(bare / 1000)} where we have no route file` : 'Highways are not counted'));
   li.push(row('crash', S.crash ? `${R.crashes || 'No'} past crash${R.crashes === 1 ? '' : 'es'} on snow or ice` : 'Crash records did not load', S.crash ? `${S.crash.years.join(' to ')}. Busy roads have more of every crash` : ''));
-  if (W.sky && D?.live) li.push(row('snow', `Lowest ${W.sky.low}°F in the next 12 hours`, `At the steepest part, ${W.sky.when}. Weather Service forecast${W.sky.low > 32 ? '. Above freezing' : W.sky.wet ? '. Wet roads can freeze' : '. The road may be dry'}`));
-  li.push(row('chat', `${near.length || 'No'} report${near.length === 1 ? '' : 's'} within 330 ft of the way`, D?.live ? 'Last 24 hours' : `Up to ${stamp(S.t)}`));
+  if (R.sky && D?.live) li.push(row('snow', `Lowest ${R.sky.low}°F in the next 12 hours`, `At the steepest part, ${R.sky.when}. Weather Service forecast${R.sky.low > 32 ? '. Above freezing' : R.sky.wet ? '. Wet roads can freeze' : R.sky.wet === null ? '. We do not know if the road is wet' : '. The road may be dry'}`));
+  li.push(row('chat', `${near.length || 'No'} report${near.length === 1 ? '' : 's'} within 330 ft of the way`, D?.live ? near.some(r => r.t < D.from) ? 'Last 24 hours, and state alerts still active' : 'Last 24 hours' : `Up to ${stamp(S.t)}`));
   const tab = (k, n) => { const l = level(P[k], S).n; return `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${n}</b><strong>${mins(P[k].sec)}</strong><span class="lv l${l}"><i></i>${LEVELS[l]}, ${P[k].steep}%</span></button>`; };
   const tip = P.one ? 'We found no gentler way.' : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : L.n === 2 && L2.n === 2 ? 'Both ways have a steep part.' : '';
   return `${head(W)}${by(W)}
