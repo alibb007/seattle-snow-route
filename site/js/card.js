@@ -10,6 +10,8 @@ import { cityName } from './search.js';
 import { LOOK, STEPS } from './map.js';
 import { scene, empty, sum } from './car.js';
 import { rate, example, EXAMPLE } from './level.js';
+import * as wet from './wet.js';
+import * as bus from './bus.js';
 export const OWNER = ['City of Seattle', 'Washington State DOT', 'King County', 'City of Redmond', 'City of Kirkland', 'City of Bellevue'];
 const ROUTE = { sea: 'Seattle', bel: 'Bellevue', kir: 'Kirkland', bur: 'Burien', ken: 'Kent', red: 'Redmond', kc: 'King County' };
 const HAS_ROUTES = { Seattle: 1, Bellevue: 1, Kirkland: 1, Burien: 1, Kent: 1, Redmond: 1, 'King County': 1 };
@@ -65,14 +67,15 @@ export function block(p, at, S) {
   if (!plow && city === 'Seattle' && !D?.live) more.push(row('plow', 'No plow record saved', 'Seattle\'s plow map was already empty when we read it'));
   const where = [p.b ? esc(p.b) : p.k ? (p.c === 0 ? `${p.k} block` : `Near number ${Math.round(p.k / 100) * 100 || p.k}`) : '', city].filter(Boolean).join('. ');
   const snowSay = inch != null ? [inch < .25 ? '0 in' : inch.toFixed(1) + ' in', 'of snow, estimate'] : ['?', sn ? 'no snow estimate here' : 'too few snow reports now'];
-  return top(named ? p.n : 'Unnamed street', where) + `<div class="hillview">${wedge(p.s, inch, S.theme)}<div class="two-n"><p><strong>${p.s == null ? '?' : p.s + '%'}</strong><span>${p.s == null ? 'steepness not known' : steepWord(p.s).toLowerCase()}</span></p><p><strong>${snowSay[0]}</strong><span>${snowSay[1]}</span></p></div></div>${camsAt(S, at)}<ul class="trio quad">${quad.join('')}</ul><div class="pair"><button data-end="from">${icon('route', 20)}Start here</button><button data-end="to">${icon('hill', 20)}Go here</button></div><details><summary>More about this street</summary><ul class="facts">${more.join('')}</ul></details>`;
+  return top(named ? p.n : 'Unnamed street', where) + `<div class="hillview">${wedge(p.s, inch, S.theme)}<div class="two-n"><p><strong>${p.s == null ? '?' : p.s + '%'}</strong><span>${p.s == null ? 'steepness not known' : steepWord(p.s).toLowerCase()}</span></p><p><strong>${snowSay[0]}</strong><span>${snowSay[1]}</span></p></div></div>${camsAt(S, at)}<ul class="trio quad">${quad.join('')}</ul><div class="pair"><button data-end="from">${icon('route', 20)}Start here</button><button data-end="to">${icon('hill', 20)}Go here</button></div>${bus.html(S.metro, [['', at]], S.data?.saved)}<details><summary>More about this street</summary><ul class="facts">${more.join('')}</ul></details>`;
 }
 export const camCard = (c, S) => top('Live camera', '') + camera(c, '', !S.data?.live, closeCams(S.camRows, c[1], c[2]).filter(x => S.camRows[x[1]] !== c).map(x => x[1] + ':' + x[0].toFixed(3)));
 export const reportCard = rows => top(rows.length > 1 ? `${rows.length} reports here` : KINDS[rows[0].kind].name, '') + `<ul class="facts">${rows.slice(0, 12).map(r => row(KINDS[r.kind].icon, r.kind === 'depth' ? `${r.in} in of snow measured` : KINDS[r.kind].name, `${r.note ? esc(r.note) + '<br>' : ''}${stamp(r.t)}${r.place && !r.note ? '. ' + esc(r.place.replace(/^(\d+) ([NSEW]+) /, '$1 mi $2 of ')) : ''}`)).join('')}</ul>`;
 export const shutCard = p => top('Road closed by the county', '') + `<ul class="facts">${row('shut', esc(p.name), `From ${stamp(p.t)}${p.end < 4e9 ? ` to ${stamp(p.end)}` : ''}`)}</ul>`;
+export const wetCard = x => wet.card(x, top, row);
 export const iceCard = (x, C) => top(`${x[2]} crash${x[2] > 1 ? 'es' : ''} on snow or ice here`, '') + `<ul class="facts">${row('crash', x[3] ? `${x[3]} with someone hurt` : 'Nobody reported hurt', `${x[6] === 2 ? 'On the highway. ' : ''}State records, ${C.years.join(' to ')}. Latest in ${x[4]}`)}</ul>`;
 // ---- first look
-export const story = S => `<header><div><h2 tabindex="-1">Do you know the hills on your way?</h2></div><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>${rideCard(S)}<p class="lead">The December 2026 storm left 3 in of snow on Capitol Hill and 7 in near Renton. One in three Seattle blocks is on a hill, and some climb at 19%, about 11 degrees. Look at your route first, then decide.</p>
+export const story = S => `<header><div><h2 tabindex="-1">Do you know the hills on your way?</h2></div><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>${wet.now3(S.data, tile)}${rideCard(S)}<p class="lead">The December 2026 storm left 3 in of snow on Capitol Hill and 7 in near Renton. One in three Seattle blocks is on a hill, and some climb at 19%, about 11 degrees. Look at your route first, then decide.</p>
   <button class="go" data-start>${icon('route')}Check my route</button><button class="go two-b" data-play>${icon('play')}Watch the storm</button>`;
 // ---- the route
 const mins = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -102,18 +105,39 @@ const met = new WeakMap();   // the walk along every closed road is done once fo
 const shutOn = (R, S) => { const D = S.data; if (!D) return []; if (met.get(R)?.D !== D) met.set(R, { D, on: (D.closures?.features || []).filter(f => parts(f.geometry).some(l => along(l, R.coords))) }); return met.get(R).on.filter(f => isShut(f, S.t)); };
 const level = (R, S) => rate(R, shutOn(R, S).length, S.car, S.data?.live ? S.way?.sky : null);
 // The level at the top of the car panel, so each choice shows what it did
+// The car panel speaks of the way only when it is a drive
+const drove = S => S.way && !S.way.plan.foot;
 export function levelNow(S) {
-  const L = S.way ? level(S.way.plan[S.way.pick], S) : example(S.car);
-  return `<div class="mini l${L.n}" role="status"><span>${S.way ? 'Slip level on your way' : `Slip level on an ${EXAMPLE.slope}% hill`}</span><strong>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s>` : ''}${LEVELS[L.n]}</strong>${L.car ? `<p>${L.car}</p>` : ''}</div>`;
+  const way = drove(S), L = way ? level(S.way.plan[S.way.pick], S) : example(S.car);
+  return `<div class="mini l${L.n}" role="status"><span>${way ? 'Slip level on your way' : `Slip level on an ${EXAMPLE.slope}% hill`}</span><strong>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s>` : ''}${LEVELS[L.n]}</strong>${L.car ? `<p>${L.car}</p>` : ''}</div>`;
 }
 // The car on the part of the way the slip level comes from, or on the example hill
 export function ride(S) {
-  if (!S.way) return scene(S.car, { ...EXAMPLE, level: example(S.car).n });
+  if (!drove(S)) return scene(S.car, { ...EXAMPLE, level: example(S.car).n });
   const R = S.way.plan[S.way.pick], L = level(R, S); return scene(S.car, { slope: L.at?.s ?? 0, inches: L.at?.inch ?? R.deep ?? 0, level: L.n });
 }
-const rideSay = S => { if (!S.way) return `An ${EXAMPLE.slope}% hill in ${EXAMPLE.inches} in of snow. Only a drawing`; const R = S.way.plan[S.way.pick], at = level(R, S).at, s = at?.s, z = at?.inch ?? R.deep; return `${s == null ? 'Your way' : slopeSay(s)[0].toUpperCase() + slopeSay(s).slice(1)}${z == null ? ', snow not known' : `, about ${z.toFixed(1)} in of snow`}. Only a drawing`; };
+const rideSay = S => { if (!drove(S)) return `An ${EXAMPLE.slope}% hill in ${EXAMPLE.inches} in of snow. Only a drawing`; const R = S.way.plan[S.way.pick], at = level(R, S).at, s = at?.s, z = at?.inch ?? R.deep; return `${s == null ? 'Your way' : slopeSay(s)[0].toUpperCase() + slopeSay(s).slice(1)}${z == null ? ', snow not known' : `, about ${z.toFixed(1)} in of snow`}. Only a drawing`; };
 export const rideCard = S => `<button class="ride" data-panel="car" aria-label="${empty(S.car) ? 'Add your car' : 'Change your car'}">${ride(S)}<span class="try">${icon('car', 20)}${empty(S.car) ? 'Add your car' : sum(S.car)}</span></button><p class="cap-t">${rideSay(S)}</p>`;
+const by = W => `<div class="how" role="group" aria-label="How you go"><button data-by="car" aria-pressed="${!W.plan.foot}">${icon('car')}Drive</button><button data-by="foot" aria-pressed="${!!W.plan.foot}">${icon('walk')}Walk</button></div>`;
+const head = W => `<header><div><h2 tabindex="-1" class="ends"><span>${esc(W.from.name)}</span> <span>to ${esc(W.to.name)}</span></h2></div><button class="chg" data-change>Change</button><button class="ib" data-close aria-label="Close this route">${icon('x')}</button></header>`;
+const notes = (R, S) => { const l = S.data?.live ? wet.onWay(S.data, R.coords, lineDist, S.way?.plan.foot) : []; return l.length ? `<ul class="wet-n">${l.map(([i, t]) => `<li>${icon(i)}<span>${t}</span></li>`).join('')}</ul>` : ''; };
+const buses = (W, S) => bus.html(S.metro, [[W.from.name, W.plan.quick.coords[0]], [W.to.name, W.plan.quick.coords.at(-1)]], S.data?.saved);
+// On foot there is no slip level: its bands come from car crashes. The card shows the hill, the climb and the snow as they are
+function onFoot(W, S) {
+  const P = W.plan, R = P[W.pick], more = Math.round(P.easy.sec / 60) - Math.round(P.quick.sec / 60), w = R.steps[R.worst] || R.steps[0], n = R.steep >= 15 ? 2 : R.steep >= 10 ? 1 : 0, shut = shutOn(R, S);
+  const tab = (k, t) => `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${t}</b><strong>${mins(P[k].sec)}</strong><span>${mi(P[k].m)}, ${P[k].steep}%</span></button>`;
+  const tip = P.one ? 'We found no gentler way.' : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : '';
+  return `${head(W)}${by(W)}
+    <section class="verdict onfoot l${n}">${icon('walk', 56)}<div><p>Steepest hill</p><strong>${R.steep}%</strong></div><p class="why">${w?.name && !/Unnamed/.test(w.name) ? `On ${esc(w.name)}. ` : ''}${tip ? `<b>${tip}</b>` : ''}${P.round ? ' This goes a long way around. Footpaths, such as the ones on the lake bridges, are not in our map, so there may be a shorter way.' : ''}</p></section>${notes(R, S)}
+    <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
+    <ul class="trio">${tile('up', Math.round(R.up).toLocaleString('en-US') + ' ft', 'of climbing')}${tile('hill', R.steepM > 15 ? miles(R.steepM / 1000) : '0 ft', 'at 10% or more')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}</ul>
+    ${profile(R, S)}
+    ${shut.length ? `<ul class="facts">${row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on')}</ul>` : ''}
+    ${buses(W, S)}
+    <p class="fine">Our map has streets but no sidewalks, stairs or trails. The minutes are for a dry walk, and hills add to them.</p><p class="more"><button class="plain" data-panel="insights">Insights</button><a class="plain" href="methods.html#foot">Methods</a></p>`;
+}
 export function route(W, S) {
+  if (W.plan.foot) return onFoot(W, S);
   const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst] || R.steps[0], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && counted(S, r) && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
   const shut = shutOn(R, S), L = level(R, S), other = P[W.pick === 'quick' ? 'easy' : 'quick'], L2 = level(other, S), more = Math.round(P.easy.sec / 60) - Math.round(P.quick.sec / 60);
   if (shut.length) li.push(row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on'));
@@ -126,13 +150,14 @@ export function route(W, S) {
   li.push(row('chat', `${near.length || 'No'} ${S.layers.sea ? 'report' + (near.length === 1 ? '' : 's') : near.length === 1 ? 'closure or alert' : 'closures or alerts'} within 330 ft of the way`, D?.live ? 'Last 24 hours' : `Up to ${stamp(S.t)}`));
   const tab = (k, n) => { const l = level(P[k], S).n; return `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${n}</b><strong>${mins(P[k].sec)}</strong><span class="lv l${l}"><i></i>${LEVELS[l]}, ${P[k].steep}%</span></button>`; };
   const tip = P.one ? 'We found no gentler way.' : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : L.n === 2 && L2.n === 2 ? 'Both ways have a steep part.' : '';
-  return `<header><div><h2 tabindex="-1" class="ends"><span>${esc(W.from.name)}</span> <span>to ${esc(W.to.name)}</span></h2></div><button class="chg" data-change>Change</button><button class="ib" data-close aria-label="Close this route">${icon('x')}</button></header>
-    <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why + (closuresKnown(D) ? '' : ' Road closures are not known.')}${tip ? ` <b>${tip}</b>` : ''}</p>${L.car ? `<button class="forcar" data-panel="car">${icon('car', 20)}<span>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s> ${LEVELS[L.n]} for your car. ` : ''}${L.car}</span></button>` : ''}</section>
+  return `${head(W)}${by(W)}
+    <section class="verdict l${L.n}">${gauge(L.n)}<div><p>Slip level</p><strong>${LEVELS[L.n]}</strong></div><p class="why">${L.shut ? 'The county closed a road on this way.' : L.why + (closuresKnown(D) ? '' : ' Road closures are not known.')}${tip ? ` <b>${tip}</b>` : ''}</p>${L.car ? `<button class="forcar" data-panel="car">${icon('car', 20)}<span>${L.road !== L.n ? `<s>${LEVELS[L.road]}</s> ${LEVELS[L.n]} for your car. ` : ''}${L.car}</span></button>` : ''}</section>${notes(R, S)}
     <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
     ${cams.html(R.cams ||= cams.onWay(R.coords, S.camRows))}
     <ul class="trio">${tile('hill', R.steep + '%', 'steepest')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}${!S.crash ? tile('crash', '?', 'no crash records', 'dim') : tile('crash', R.crashes, 'past ice crashes')}</ul>
     ${profile(R, S)}
     ${rideCard(S)}
+    ${buses(W, S)}
     <details><summary>Everything on this way</summary><ul class="facts">${li.join('')}</ul>${R.cams.length < 2 ? camsAt(S, w.c[Math.floor(w.c.length / 2)]) : ''}
     <p class="fine">Snow is what fell ${D?.carry ? esc(D.carry) + ', and some may have melted' : D?.live ? 'in the last 24 hours' : 'on ' + esc(D?.name || '')}. The road may look different now. The slip level goes up with the steepest part and the snow there: High from 15%, or from 10% with 2 in of snow. We chose the bands. ${S.data?.live ? 'When it is wet and may freeze, a road counts as if it had 2 in of snow. ' : ''}Your car can move it one step. Minutes are without snow or traffic.</p></details><p class="more"><button class="plain" data-panel="insights">Insights</button><a class="plain" href="methods.html">Methods</a></p>`;
 }

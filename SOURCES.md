@@ -10,7 +10,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Seattle service requests | Snow and ice, branches | "Public Domain" | [5ngg-rpne](https://data.seattle.gov/d/5ngg-rpne) |
 | Seattle Fire 911 | Wires down, crash calls | "Public Domain" | [kzjm-xkqj](https://data.seattle.gov/d/kzjm-xkqj) |
 | King County GIS | Streets, the road network for routes, routes, plows, closures, cameras, shapes | "you are hereby permitted by King County to copy, distribute, and otherwise use the information with one exception: no one is permitted to sell this information except in accordance with a written agreement" | [terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights) |
-| King County Metro | Number of snow notices | The page must show: "Transit scheduling, geographic, and real-time data provided by permission of King County" | [terms](https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps) |
+| King County Metro | What each route does when it snows ([snow routes page](https://kingcounty.gov/en/dept/metro/routes-and-service/snow-routes)), stops from its schedule file, number of snow notices | The page must show: "Transit scheduling, geographic, and real-time data provided by permission of King County" | [terms](https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps) |
 | City of Redmond | Routes, plows, cameras | No terms found | [service](https://gis.redmond.gov/arcgis/rest/services/SnowPlow/SnowRoutes/MapServer) |
 | City of Kirkland | Routes, cameras | None found on the routes. Its street status feed says "all rights reserved", so it is switched off | [service](https://services2.arcgis.com/loGMwowmR0OPlOQb/arcgis/rest/services/AVL_Street_Status/FeatureServer) |
 | City of Bellevue, traffic cameras | Live video from 142 cameras, played from the city's own server and stopped after 30 seconds, as on its own page | No terms found | [traffic map](https://trafficmap.bellevuewa.gov/) |
@@ -19,9 +19,10 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | City of Bellevue | Routes | "Any commercial use or sale of this data, or portions thereof, is prohibited without express written authorization" | [service](https://services1.arcgis.com/EYzEZbDhXZjURPbP/arcgis/rest/services/SnowRoutes/FeatureServer) |
 | City of Kent | Routes | "you are hereby permitted by the City to copy, distribute, and otherwise use the information" (not to sell) | [service](https://services3.arcgis.com/AME2ELqJ7UG0JjrU/arcgis/rest/services/PUB_TRAN_SnowIceRoutes/FeatureServer) |
 | City of Burien | Routes | No terms found | [service](https://services6.arcgis.com/pZ4CUxkTrr0NFJXS/arcgis/rest/services/Snow_Plowing_Routes/FeatureServer) |
-| Iowa Environmental Mesonet | Snow reports | "in the public domain and may be used freely by anyone for any lawful purpose" | [disclaimer](https://mesonet.agron.iastate.edu/disclaimer.php) |
+| Iowa Environmental Mesonet | Snow reports, and rain and fog at five stations | "in the public domain and may be used freely by anyone for any lawful purpose" | [disclaimer](https://mesonet.agron.iastate.edu/disclaimer.php) |
 | CoCoRaHS | Snow measurements | Creative Commons Attribution 4.0 | [data usage](https://www.cocorahs.org/Content.aspx?page=DataUsage) |
-| National Weather Service | Warnings, hourly forecast | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
+| NOAA daily weather records (GHCN-Daily) | Snow and cold on each day of the slip level test | Asks to be cited: "Menne, M.J. et al., 2012: Global Historical Climatology Network - Daily (GHCN-Daily), Version 3. NOAA National Climatic Data Center. doi.org/10.7289/V5D21VHZ". Read 23 December 2026 | [readme](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt) |
+| National Weather Service | Warnings, hourly forecast, river gauges | "may be used without charge for any lawful purpose" | [disclaimer](https://www.weather.gov/disclaimer) |
 | NOAA National Snowfall Analysis | Snow in the mountains, and how it built up every 6 hours | "may be used without charge for any lawful purpose" | [maps](https://www.nohrsc.noaa.gov/snowfall_v2/) |
 | US Geological Survey | Heights | "considered to be in the U.S. Public Domain" | [credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) |
 | Washington State DOT | Camera pictures | "Third-party applications, websites, and other information services are granted permission to display data obtained from WSDOT's publicly available camera image feeds". The page must show "Camera image provided by WSDOT" and may not suggest the state backs it | [use of travel information](https://wsdot.wa.gov/about/policies/use-travel-information) |
@@ -48,6 +49,7 @@ Read on 22 December 2026. The quoted sentence is the one that decides what may b
 | Kirkland vehicle feed | Shows vehicle numbers. Never used |
 | Puget Sound Energy outage map | Its terms do not allow programs to read it, so it is not used. City Light covers Seattle only, so power is left out |
 | WSDOT traffic events map | Marked "not for sharing publicly". Not used |
+| Metro's layer of snow reroute lines | Matches the printed maps where checked, but marks only 25 of the 105 routes that change. Each bus links to Metro's own map |
 | Metro alerts | A web page may not read them directly, so only the 15-minute saver can |
 
 ## What is kept

@@ -58,6 +58,44 @@ We chose the bands. The crash table above steps up at the same 10% and 15%. The 
 
 The page shows now. For three days after a storm it keeps the snow that fell on the map, with its dates. It also asks the Weather Service how cold it gets at the steepest part in the next 12 hours. If it is wet and may reach 32°F, a road counts as if it had 2 in of snow. Where the snow or the steepness is not known, the card says so.
 
+## Does the slip level work?
+
+We set the bands from the county table above, 2018 to 2023, and tested them on other years: Seattle's own records from 2004 to 2017 and 2024 to 2026. It is not a blind test. We had already seen that steep streets get more ice crashes in that record. The snow rule, the freezing rule and the same-day comparison were new to it. For each day with a snow or ice crash, `tools/test_level.py` works the level out again at every place, from its steepness and that day's snow at nearby weather stations. Then it asks whether High places have more of that day's crashes than their share of driving. Dry-road crashes over all the years stand in for driving.
+
+| Against Low, on the same day | Medium | High |
+|---|---|---|
+| **Slip level**, 2,034 crashes on 446 days | 1.3 times (1.1 to 1.4) | **2.5 times (2.0 to 3.2)** |
+| Only days with 1 in of snow or more, 851 crashes | 1.2 times (1.0 to 1.5) | 3.0 times (2.2 to 4.0) |
+| Steepness alone | 1.8 times | 3.2 times (2.4 to 4.0) |
+| Snow depth alone | 1.2 times (0.9 to 1.6) | 1.4 times (0.4 to 2.5) |
+| Whole county, 2018 to 2023, the years the bands came from | 1.7 times | 3.6 times (2.8 to 4.3) |
+
+What it does not show:
+
+- **Low is not an all-clear.** 60% of the crashes were at Low places, which also have 67% of the driving.
+- **It is a weak guide to any single place.** Take one crash and one ordinary bit of driving on the same day: the crash has the higher level 55 times in 100, where a coin would give 50.
+- **In these years snow depth alone told us almost nothing.** Steepness alone gives a bigger gap, but it flags fewer crashes (4% at High, against 14% for the whole level). Without the freezing rule High comes out at 3.3 times. In the whole county, 2018 to 2023, deep snow did go with more crashes (3.2 times), so we kept it.
+- **Whole routes are untested,** and so are the steps for your car. We tested places.
+- The link does not prove that the hill caused the crash.
+
+All numbers are in `site/data/level_test.json`.
+
+## On foot
+
+The walking route uses the same streets, without freeways, ramps, state roads built as freeways, or anything with a limit of 50 mph or more. One-way streets work both ways. The pace is Tobler's hiking function (1993): about 5 km an hour on the flat, slower uphill and steeply down. The gentler way uses the same weights for steep and snowy pieces as driving. There is no Low, Medium or High on foot, because those bands come from car crashes.
+
+Not known: sidewalks, stairs, trails and the paths on the I-90 and SR 520 bridges. From Leschi to Mercer Island the page says it knows no way on foot and shows the drive.
+
+## Buses
+
+Metro's snow routes page says what each route does when it snows and whether it runs in a snow emergency. `tools/build_metro.py` reads it, with the stops from Metro's schedule file. The card lists up to ten routes that stop within a quarter mile and links each to Metro's own map. It is a plan, read on 24 December 2026.
+
+## Rain, rivers and fog
+
+Rain and fog come from five airport and weather stations, and river levels from ten Weather Service gauges that have a flood level. Both are read for the whole county, and the page picks what is near your route itself. The layer comes on by itself when a river is near flood level.
+
+Rain does not change the slip level. For every 1,000 crashes on dry road there were 386 on wet road on streets under 5%, and 414 on streets of 15% or more: 1.1 times (0.9 to 1.2). On snow or ice the same comparison gives 4.1. In December, 54% of all crashes were on wet road, in July 5% (state reports, 2018 to 2023).
+
 ## The storm record
 
 The Storm button shows the storm hour by hour: when each Weather Service warning went out, the snow, the road closures and the plow records. The advisory for Seattle went out on 20 December at 3:48 PM, 3 hours and 32 minutes after Sea-Tac airport wrote down its first snow. The one for the mountains and foothills was out a day earlier.

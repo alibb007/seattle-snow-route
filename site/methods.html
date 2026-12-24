@@ -19,7 +19,7 @@
 <li><span data-i="snow"></span><h2>Snow</h2><p>People's measurements and the height of the street. In the mountains, NOAA's snowfall grid.</p><b data-n="snow"></b><small data-n="miss"></small></li>
 <li><span data-i="route"></span><h2>Route</h2><p>One search for the quickest way, one where steep and snowy pieces cost more. Both run in your browser.</p><b>182,125 pieces of road</b><small>Distances within 10% of another router on 7 trips</small></li>
 <li><span data-i="crash"></span><h2>Past crashes</h2><p>Police reports with ice, snow or slush on the road. Same source and same years for every town.</p><b data-n="crash"></b><small>2018 to 2023</small></li>
-<li><span data-i="chart"></span><h2>Slip level</h2><p>The steepest part of the way and the snow there. We chose the bands. Crashes step up at the same 10% and 15%.</p><b>Low, Medium, High</b><small>Never a promise</small></li>
+<li><span data-i="chart"></span><h2>Slip level</h2><p>The steepest part of the way and the snow there. We chose the bands. Crashes step up at the same 10% and 15%.</p><b>Low, Medium, High</b><small>Tested on 2,034 crashes from other years</small></li>
 </ol>
 <section class="bands" aria-label="What makes the slip level">
 <div class="l2"><h2>High</h2><p>15% or steeper</p><p>10% with 2 in of snow</p><p>The county closed a road on the way</p></div>
@@ -34,17 +34,24 @@
 <li><span data-c="four"></span><div><b>All-wheel drive</b><p>No change. In the state test it helped a car start and did not help it stop.</p></div></li>
 <li><span data-c="gap"></span><div><b>Room under the car</b><p>One level up when the snow is deeper than 5 in for a car or 8 in for an SUV.</p></div></li>
 </ul>
-<p class="note">The tests: <a href="https://public.websites.umich.edu/~umtriswt/PDF/SWT-2016-10.pdf">University of Michigan, 2016</a> and <a href="https://www.wsdot.wa.gov/research/reports/fullreports/551.1.pdf">Washington State DOT report 551.1</a>. The moving car is a drawing of the slip level.</p>
+<p class="note">The car tests: <a href="https://public.websites.umich.edu/~umtriswt/PDF/SWT-2016-10.pdf">University of Michigan, 2016</a> and <a href="https://www.wsdot.wa.gov/research/reports/fullreports/551.1.pdf">Washington State DOT report 551.1</a>. The moving car is a drawing of the slip level.</p>
+<h2 id="foot">On foot, by bus and in the rain</h2>
+<ul class="rules legal">
+<li><span data-i="walk"></span><div><b>Walking</b><p>It uses the same streets without freeways, and one-way streets work both ways. You go slower uphill, by a walking pace published in 1993. Sidewalks, stairs and trails are not in our map.</p></div></li>
+<li><span data-i="bus"></span><div><b>Buses</b><p>Metro's own snow plan for each route, and its stops within a quarter mile. Read 24 December 2026. It does not say where buses are now.</p></div></li>
+<li><span data-i="rain"></span><div><b>Rain and fog</b><p>Read from five airports and weather stations. They never move the slip level, because wet crashes hardly change with the hill.</p></div></li>
+<li><span data-i="river"></span><div><b>Rivers</b><p>Read from ten Weather Service gauges that have a flood level. A high river does not tell you which streets have water on them.</p></div></li>
+</ul>
 <h2>How we checked it</h2>
 <div class="checks" id="checks"></div>
 <h2>What it cannot tell you</h2>
-<ul class="limits"><li>What the road is like this minute. The snow number is what fell, and some may have melted since.</li><li>Your own chance of a crash.</li><li>Plow routes in towns where we found no map file: Renton, Sammamish, Issaquah, Shoreline, Bothell, Federal Way, Auburn and Woodinville.</li><li>911 calls and service requests outside Seattle. We found no other city that publishes them, so they have their own layer and never count toward a route unless you switch it on.</li></ul>
+<ul class="limits"><li>What the road is like this minute. The snow number is what fell, and some may have melted since.</li><li>Your own chance of a crash. Six in 10 ice crashes in our test were at Low places, where most of the driving is.</li><li>How well the steps for your car work. We tested the level for places, not for cars or whole routes.</li><li>Plow routes in towns where we found no map file: Renton, Sammamish, Issaquah, Shoreline, Bothell, Federal Way, Auburn and Woodinville.</li><li>911 calls and service requests outside Seattle. We found no other city that publishes them, so they have their own layer and never count toward a route unless you switch it on.</li></ul>
 <p class="warn"><span data-i="info"></span><span>Made from public records, with no promise that it is right. Look at the road itself, and follow the city's and county's own notices.</span></p>
 <h2 id="legal">Free to use, with my name on it</h2>
 <ul class="rules legal">
 <li><span data-i="check"></span><div><b>Use it</b><p>Copy it, change it, share it. Name <a href="https://github.com/alibb007">Ali Barfi Bafghi</a> and link to this site. Code: <a href="https://github.com/alibb007/seattle-snow-route/blob/main/LICENSE">Apache 2.0</a>. Words and drawings: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></div></li>
 <li><span data-i="layers"></span><div><b>The data has its own terms</b><p>It belongs to the agencies below. Bellevue, Kent and King County do not allow it to be sold. Camera pictures come live from their owners.</p></div></li>
-<li><span data-i="me"></span><div><b>Your addresses stay with you</b><p>The search runs in your browser. <span data-counted="There are no ads and no cookies. An outside counter, Abacus, adds one for each visit: the day, the page, the kind of site you came from, and phone or computer. Your browser keeps a note that you were here, so you count as one person. The addresses you type are never sent to it.">There are no ads or tracking.</span> The forecast asks the Weather Service about one point, the steepest part of your way. GitHub hosts the page, so it sees your internet address, as do the camera owners and the counter.</p></div></li>
+<li><span data-i="me"></span><div><b>Your addresses stay with you</b><p>The search runs in your browser. <span data-counted="There are no ads and no cookies. An outside counter, Abacus, adds one for each visit: the day, the page, the kind of site you came from, and phone or computer. Your browser keeps a note that you were here, so you count as one person. The addresses you type are never sent to it.">There are no ads or tracking.</span> The forecast asks the Weather Service about one point, the steepest part of your way. Rivers, rain and fog are read for the whole county. GitHub hosts the page, so it sees your internet address, as do the camera owners, the agencies whose data is read live, and the counter.</p></div></li>
 <li><span data-i="info"></span><div><b>Not an official site</b><p>No city, county or state agency runs or backs it. It comes as it is, with no warranty, and I am not liable for how it is used. How you drive is your decision. In an emergency call 911.</p></div></li>
 </ul>
 <h2 id="sources">Sources and their terms</h2>

@@ -27,6 +27,9 @@ Python 3.12 with numpy, scipy, shapely, pyproj, rasterio and pillow. Node 18 or 
 9. `python tools/fetch_routes.py work` downloads the road network and both sets of crash records
 10. `python tools/build_roads.py work dem site/data`
 11. `python tools/build_crashes.py work site/data`, then `python tools/build_findings.py work site/data`
+12. `python tools/build_rain.py work site/data`
+13. `python tools/build_metro.py gtfs site/data/metro.json`, where `gtfs` is Metro's [schedule file](https://metro.kingcounty.gov/GTFS/google_transit.zip) unzipped
+14. `python tools/test_level.py work ghcn site/data --save` runs the slip level test. `ghcn` holds NOAA's `ghcnd-stations.txt`, `ghcnd-inventory.txt` and the station files in `st/`, from [GHCN-Daily](https://www.ncei.noaa.gov/pub/data/ghcn/daily/)
 
 ## The saver
 

@@ -4,6 +4,7 @@ import { json, once } from './net.js';
 import { PEOPLE } from './people.js';
 import { fit, inBox } from './snow.js';
 import { now } from './time.js';
+import { read as wet } from './wet.js';
 const K = 'https://gismaps.kingcounty.gov/arcgis/rest/services/RoadAlerts/';
 const SEA = 'https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/';
 const q = (where, fields) => `query?where=${encodeURIComponent(where)}&outFields=${fields}&outSR=4326&geometryPrecision=5&f=geojson`;
@@ -44,6 +45,7 @@ const LIVE = {
   shut: { name: 'County road closures', read: async () => (await all(K + 'KingCo_Road_Alerts/MapServer/2/' + q('1=1', '*'))).map(f => { const p = {}; for (const k in f.properties) p[k.split('.').pop()] = f.properties[k]; return [f, p]; })
     .filter(([, p]) => p.ActualClosedDate && p.ActualClosedDate < Date.now() && (!p.ActualOpenDate || p.ActualOpenDate > Date.now())).flatMap(([f, p]) => lines(f.geometry).map(c => line(c, { t: p.ActualClosedDate / 1000, end: 4e9, name: (p.LocationLimits || '').replace(/\s+/g, ' ') }))) },
   nws: { name: 'Weather Service warnings', read: async () => (await json('https://api.weather.gov/alerts/active?zone=WAC033')).features.map(f => ({ name: f.properties.event + ((f.properties.geocode?.UGC || []).some(z => z === 'WAZ315' || z === 'WAC033') ? '' : ', outside Seattle'), until: f.properties.ends || f.properties.expires })) },
+  rivers: { name: 'River gauges', read: wet.rivers }, air: { name: 'Rain and fog', read: wet.air },
 };
 // Will it freeze? The Weather Service's own hours for that spot, up to 12 ahead. wet: rain or snow today, snow reported in the last day, or rain likely
 export async function sky([lon, lat], D) {
@@ -78,5 +80,5 @@ export async function live(told) {
     try { const reports = (await Promise.all(deep.map(r => heightFt(r.lon, r.lat).then(ft => ({ ...r, ft }), () => null)))).filter(Boolean);   // one past the edge of the height map is left out
       if (reports.length >= 8) snow = { ...fit(reports), capFt: 1500, farKm: 15, soft: 8, reports, miss: null }; if (!(snow?.b > 0)) snow = null; } catch { snow = null; }
   }
-  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, seen: FC(seen), byBlock: null, people, closures: FC(out.shut), alerts: out.nws, saved: out.saved?.[0], status };
+  return { id: 'now', live: true, from: since, to: at, name: 'Now', snow, few: deep.length, proof: null, pic: null, seen: FC(seen), byBlock: null, people, closures: FC(out.shut), alerts: out.nws, rivers: out.rivers, air: out.air, saved: out.saved?.[0], status };
 }

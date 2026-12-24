@@ -2,6 +2,7 @@ import * as maplibregl from '../lib/maplibre-gl.mjs';
 import { unzip, once } from './net.js';
 import { carTop, pin, sign } from './icons.js';
 import { KINDS } from './people.js';
+import { rows as wetRows, pinOf } from './wet.js';
 export { maplibregl };
 export const STEPS = [5, 10, 15, 20];
 export const LOOK = {
@@ -29,7 +30,7 @@ export function style(S) {
       dem: ground, ...(S.tilt ? { dem3: ground } : {}),
       seen: { type: 'geojson', data: D?.seen || EMPTY }, shut: { type: 'geojson', data: D?.closures || EMPTY },
       people: { type: 'geojson', data: S.people || EMPTY }, cams: { type: 'geojson', data: S.cams || EMPTY }, towns: { type: 'geojson', data: S.towns || EMPTY },
-      far: { type: 'geojson', data: FAR }, way: { type: 'geojson', data: S.way?.main || EMPTY }, way2: { type: 'geojson', data: S.way?.other || EMPTY }, ends: { type: 'geojson', data: S.way?.ends || S.pins || EMPTY }, dot: { type: 'geojson', data: S.way?.dot || EMPTY }, ice: { type: 'geojson', data: S.ice || EMPTY }, lakes: { type: 'geojson', data: S.lakes || EMPTY },
+      far: { type: 'geojson', data: FAR }, way: { type: 'geojson', data: S.way?.main || EMPTY }, way2: { type: 'geojson', data: S.way?.other || EMPTY }, ends: { type: 'geojson', data: S.way?.ends || S.pins || EMPTY }, dot: { type: 'geojson', data: S.way?.dot || EMPTY }, ice: { type: 'geojson', data: S.ice || EMPTY }, lakes: { type: 'geojson', data: S.lakes || EMPTY }, wet: { type: 'geojson', data: { type: 'FeatureCollection', features: wetRows(D).map((x, n) => ({ type: 'Feature', properties: { n, i: pinOf(x) }, geometry: { type: 'Point', coordinates: [x.lon, x.lat] } })) } },
       ...(D?.pic ? { snow: { type: 'canvas', canvas: 'snow-cv', animate: false, coordinates: D.pic.corners } } : {}),
     },
     sky: S.theme === 'dark' ? { 'sky-color': '#1b3a55', 'horizon-color': '#4b6f8a', 'fog-color': '#33495b', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 } : { 'sky-color': '#9cc4de', 'horizon-color': '#e8f0f5', 'fog-color': '#e3eaef', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 },
@@ -71,9 +72,10 @@ export function style(S) {
       { id: 'cams', type: 'symbol', source: 'cams', layout: { ...vis(L.cams), 'icon-image': 'cam-' + S.theme, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .62, 12, .72, 14, 1], 'icon-allow-overlap': ['step', ['zoom'], false, 12.6, true], 'icon-padding': ['interpolate', ['linear'], ['zoom'], 9, 10, 12.6, 1], 'icon-ignore-placement': ['step', ['zoom'], false, 12.6, true] } },
       { id: 'fresh', type: 'circle', source: 'people', filter: ['all', some, ['>', ['get', 't'], S.t - 3600]], layout: vis(L.people || L.sea), paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 20], 'circle-color': C.ink, 'circle-opacity': .16, 'circle-stroke-color': C.ink, 'circle-stroke-width': 1.5 } },
       { id: 'people', type: 'symbol', source: 'people', filter: some, layout: { ...vis(L.people || L.sea), 'icon-image': ['get', 'kind'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .55, 12, .8, 14, 1], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 't'], 'text-field': ['case', ['has', 'in'], ['concat', ['to-string', ['get', 'in']], ' in'], ''], 'text-font': ['Overpass'], 'text-size': 14, 'text-offset': [0, 1.15], 'text-optional': true }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
-            { id: 'ends', type: 'circle', source: 'ends', paint: { 'circle-radius': 15, 'circle-color': C.way, 'circle-stroke-color': C.wayIn, 'circle-stroke-width': 3.5 } },
+      { id: 'wet', type: 'symbol', source: 'wet', layout: { ...vis(L.wet), 'icon-image': ['get', 'i'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .9, 13, 1.2], 'icon-allow-overlap': true } },
+      { id: 'ends', type: 'circle', source: 'ends', paint: { 'circle-radius': 15, 'circle-color': C.way, 'circle-stroke-color': C.wayIn, 'circle-stroke-width': 3.5 } },
       { id: 'ends-t', type: 'symbol', source: 'ends', layout: { 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': 15, 'text-offset': [0, .08], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': C.wayIn } },
-      { id: 'dot', type: 'symbol', source: 'dot', layout: { 'icon-image': 'mycar-' + S.theme, 'icon-rotate': ['get', 'b'], 'icon-rotation-alignment': 'map', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .8, 13, 1, 17, 1.35], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+      { id: 'dot', type: 'symbol', source: 'dot', layout: { 'icon-image': S.way?.plan.foot ? 'walker' : 'mycar-' + S.theme, 'icon-rotate': S.way?.plan.foot ? 0 : ['get', 'b'], 'icon-rotation-alignment': S.way?.plan.foot ? 'viewport' : 'map', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .8, 13, 1, 17, 1.35], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       { id: 'towns', type: 'symbol', source: 'towns', filter: ['==', ['get', 'k'], 2], maxzoom: 13, layout: { 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': ['interpolate', ['linear'], ['zoom'], 9, ['case', ['==', ['get', 'n'], 'Seattle'], 18, 14], 12, 20], 'symbol-sort-key': ['get', 'r'], 'text-padding': 6 }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2.4 } },
       { id: 'hoods', type: 'symbol', source: 'towns', filter: ['==', ['get', 'k'], 1], minzoom: 11.6, maxzoom: 15, layout: { 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': 14, 'text-max-width': 7, 'text-padding': 6 }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
     ],
@@ -97,6 +99,8 @@ export async function make(S) {
     if (KINDS[id]) map.addImage(id, pin(KINDS[id].icon, KINDS[id].color), { pixelRatio: 2 });
     if (id.startsWith('road-')) { const [, t, n] = id.match(/^road-(\w+?)-(.*)$/); map.addImage(id, sign(n, t === 'dark' ? '#dfe9f0' : '#24465f', t === 'dark' ? '#0b2239' : '#ffffff'), { pixelRatio: 2 }); }
     if (id.startsWith('mycar-')) map.addImage(id, carTop('#ffffff', '#04140c'), { pixelRatio: 2 });
+    if (id === 'walker') map.addImage(id, pin('walk', '#04140c', '#ffffff', 36), { pixelRatio: 2 });
+    { const w = id.match(/^(river|rain|fog)(#\w+)$/); if (w) map.addImage(id, pin(w[1], w[2], '#fff', 30), { pixelRatio: 2 }); }
     if (id.startsWith('cam-')) map.addImage(id, pin('cam', LOOK[id.slice(4)].cam, '#fff', 24), { pixelRatio: 2 });
   });
   await new Promise(r => map.once('style.load', r));

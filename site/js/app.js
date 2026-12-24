@@ -14,12 +14,14 @@ import * as roads from './route.js';
 import { empty, sum } from './car.js';
 import * as drives from './cams.js';
 import { live } from './live.js';
+import * as wet from './wet.js';
+import * as bus from './bus.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
 const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
-const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: true, ice: false }, car: null, way: null, crash: null, ice: null, rec: null };
-const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['cams', 'Live Cameras', 'cam']];
+const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: true, ice: false, wet: false }, car: null, way: null, crash: null, ice: null, rec: null };
+const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['wet', 'Rain, rivers and fog', 'rain'], ['cams', 'Live Cameras', 'cam']];
 let story = false, before = null;
 let ready; const up = new Promise(r => { ready = r; });   // the map can be drawn on
 let map, storms = [], which = null, shown = null, playing = 0, from = null;
@@ -77,7 +79,8 @@ function timebar() {
       <li>${icon('snow')}<span>${al.length ? al.map(a => esc(a.name)).join('. ') : D.status.nws.n === null ? 'Warnings did not answer' : 'No Weather Service warning in the county'}</span></li>
       <li>${icon('plow')}<span>${D.seen.features.length ? `Last plow record ${newest(D)}` : 'No plow record'}</span></li>
       <li>${icon('chat')}<span>${wide} report${wide === 1 ? '' : 's'} across the county</span></li>
-      ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}</ul>
+      ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}
+      ${wet.lines(D).map(([i, t]) => `<li>${icon(i)}<span>${esc(t)}</span></li>`).join('')}</ul>
       ${bad.length ? `<p>${bad.length} of ${Object.keys(D.status).length} feeds did not answer. <button data-panel="status">Which ones</button></p>` : ''}`;
     $('#again').onclick = () => load('now', true);
     return;
@@ -142,6 +145,7 @@ function quit(route) {
 
 // The page is always about now. A storm is only loaded to be played, and closing it comes back here
 function take(D) {
+  if ((D.rivers || []).some(r => wet.top(r)) && S.layers.wet === false && !take.wet) { take.wet = true; S.layers.wet = true; if (before) before.wet = true; }   // a river near flood level shows itself, once
   S.data = D; S.t = D.to; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
   S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}), ...(r.sea ? { sea: 1 } : {}) })));
   chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
@@ -217,13 +221,16 @@ function fold() { const on = !!S.way; document.body.classList.toggle('has-way', 
   if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = S.layers.sea = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
 function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); folded('deck', deckOff); shown = null; setPick(null); }
 function setPick(id) { S.pick = id; if (map.getLayer('pick-o')) map.setFilter('pick-o', ['==', ['get', 'i'], id || -1]); }
-function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); }
+function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); busy_(); }
+// Metro's plan is only read once a card asks for it
+function busy_() { if (S.metro || busy_.on) return; busy_.on = true; bus.load().then(m => { S.metro = m; if (shown) again(); }, () => { busy_.on = false; }); }
 const again = () => { if (story) { show(card.story(S), false, true); story = true; return; } if (shown && !$('#card').hidden) { const y = $('#card').scrollTop, open = $('#card details')?.open, cam = $('#card .cam'), v = $('#along')?.value, w = shown.way; show(w ? card.route(S.way, S) : card.block(shown.p, shown.at, S), false, true); const fresh = $('#card .cam'); if (cam && fresh && shown.cam !== null) fresh.replaceWith(cam); if (v && $('#along')) { $('#along').value = v; along(); } if (open && $('#card details')) $('#card details').open = true; $('#card').scrollTop = y; } };
 const pad = r => [[r.x - r.r, r.y - r.r], [r.x + r.r, r.y + r.r]];
 function hit(point, focus, r = 9) {
   const box = pad({ ...point, x: point.x, y: point.y, r }), q = l => l.some(x => map.getLayer(x)) ? map.queryRenderedFeatures(box, { layers: l.filter(x => map.getLayer(x)) }) : [];
   const ppl = q(['people']); if (ppl.length) { const ids = [...new Set(ppl.map(f => f.properties.n))]; shown = null; setPick(null); return show(card.reportCard(ids.map(i => S.data.people[i]).sort((a, b) => b.t - a.t)), focus); }
   const ice = q(['ice-hit']); if (ice.length) { shown = null; setPick(null); return show(card.iceCard(S.crash.spots[ice[0].properties.n], S.crash), focus); }
+  const w = q(['wet']); if (w.length) { shown = null; setPick(null); return show(card.wetCard(wet.rows(S.data)[w[0].properties.n]), focus); }
   const cam = q(['cams']); if (cam.length) { shown = null; setPick(null); return show(card.camCard(S.camRows[cam[0].properties.n], S), focus); }
   const shut = q(['shut']); if (shut.length) { shown = null; setPick(null); return show(card.shutCard(shut[0].properties), focus); }
   const ll = map.unproject([point.x, point.y]);
@@ -287,11 +294,12 @@ const feat = (coords, properties = {}) => ({ type: 'Feature', properties, geomet
 // Pieces next to each other with the same colour go in one line
 const painted = R => { const o = []; for (const s of R.steps) { const c = s.s === null ? null : STEPS.filter(x => Math.abs(s.s) >= x).at(-1) ?? 0, l = o.at(-1); if (l && l.c === c) l.p.push(...s.c.slice(1)); else o.push({ c, p: [...s.c] }); } return FC(o.map(x => feat(x.p, x.c === null ? {} : { s: x.c }))); };
 function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); carAt(W, a[0]); }
-async function makeWay(still) {
-  const mine = ++walk, from = ends.from, to = ends.to; document.body.classList.add('busy'); if (!roads.ready()) say('Reading the road network');
+async function makeWay(still, told) {
+  const mine = ++walk, from = ends.from, to = ends.to; document.body.classList.add('busy'); if (!told && !roads.ready()) say('Reading the road network');
   try {
-    const p = await roads.plan(from, to, { snow: S.data?.snow, spots: S.crash?.spots }); if (mine !== walk) return; $('#say').classList.remove('on');
+    const p = await roads.plan(from, to, { snow: S.data?.snow, spots: S.crash?.spots, foot: S.foot }); if (mine !== walk) return; if (!told) $('#say').classList.remove('on');
     if (p.same) { dropWay(); return say('Those two are the same place.'); }
+    if (p.apart && p.foot) { S.foot = false; say('We know no way on foot between those two, so this is the drive. Footpaths, such as the ones on the lake bridges, are not in our map.'); return makeWay(still, true); }
     if (p.apart) { dropWay(); return say('No road joins those two. Vashon needs a ferry.'); }
     // A place picked on the map takes the name of the street the way starts or ends on
     for (const [k, v, l] of [['from', from, p.quick.steps], ['to', to, [...p.quick.steps].reverse()]]) if (v.blank) { const n = l.find(x => x.name && !/Unnamed|Ramp/.test(x.name))?.name; if (n) { v.name = box[k].value = 'Near ' + n; v.blank = false; } }
@@ -306,7 +314,7 @@ async function weather() {
 // The map adds this to the room it already keeps free, so only the difference is passed on
 const less = r => { const p = map.getPadding(); return { top: r.top - p.top, bottom: r.bottom - p.bottom, left: r.left - p.left, right: r.right - p.right }; };
 function showWay(move) {
-  shown = { way: true }; setPick(null); show(card.route(S.way, S)); if (!move) return;
+  shown = { way: true }; setPick(null); show(card.route(S.way, S)); busy_(); if (!move) return;
   const all = [...S.way.plan.quick.coords, ...S.way.plan.easy.coords], x = all.map(c => c[0]), y = all.map(c => c[1]);
   map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: less(room()), maxZoom: 14.5, bearing: map.getBearing(), pitch: map.getPitch(), duration: calm.matches ? 0 : 1100 });
 }
@@ -359,6 +367,7 @@ document.addEventListener('click', e => {
   if ('quit' in b.dataset) return quit(b.dataset.quit === 'route');
   if (b.dataset.car) return setCar(b.dataset.car);
   if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
+  if (b.dataset.by && S.way && !!S.foot !== (b.dataset.by === 'foot')) { S.foot = b.dataset.by === 'foot'; S.way.pick = 'easy'; return makeWay(); }
   if (b.dataset.wipe) { cur = b.dataset.wipe; setEnd(cur, null); box[cur].focus(); }
   if (b.dataset.end && shown?.p) { const p = shown.p, at = shown.at, k = b.dataset.end; setEnd(k, { at, id: p.i, name: `${p.n}${p.b ? ', ' + p.b.split(' to ')[0] : p.k ? ' ' + p.k : ''}` }); if (!S.way && !(ends.from && ends.to)) say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); }
   if (b.dataset.here && spot) { const v = spot, k = b.dataset.here; ask(); setEnd(k, v); if (!S.way && !(ends.from && ends.to)) { if (story) hide(); say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); } return; }
@@ -402,7 +411,7 @@ try {
   box.addEventListener('touchstart', e => { drop(); if (e.touches.length > 1) return; const r = box.getBoundingClientRect(), t = e.touches[0]; down = [t.clientX, t.clientY]; press = setTimeout(() => ask({ x: down[0] - r.left, y: down[1] - r.top }), 550); }, { passive: true });
   box.addEventListener('touchmove', e => { const t = e.touches[0]; if (e.touches.length > 1 || Math.hypot(t.clientX - down[0], t.clientY - down[1]) > 10) drop(); }, { passive: true });
   for (const k of ['touchend', 'touchcancel']) box.addEventListener(k, drop, { passive: true });
-  map.on('mousemove', e => { const l = ['people', 'ice-hit', 'cams', 'shut', 'blocks'].filter(x => map.getLayer(x)); map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: l }).length ? 'pointer' : ''; });
+  map.on('mousemove', e => { const l = ['people', 'ice-hit', 'cams', 'wet', 'shut', 'blocks'].filter(x => map.getLayer(x)); map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: l }).length ? 'pointer' : ''; });
   const cv = map.getCanvas(); cv.setAttribute('aria-label', 'Map. Arrow keys move it, plus and minus zoom, Enter picks the street in the middle.');
   cv.addEventListener('focus', () => $('#cross').hidden = !cv.matches(':focus-visible')); cv.addEventListener('blur', () => $('#cross').hidden = true);
   cv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const r = cv.getBoundingClientRect(); hit({ x: r.width / 2, y: r.height / 2 }, true); } if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = cv.getBoundingClientRect(); ask({ x: r.width / 2, y: r.height / 2 }, true); } });
