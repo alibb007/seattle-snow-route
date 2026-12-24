@@ -28,14 +28,14 @@ export const rows = D => [...(D?.rivers || []), ...(D?.air || [])];
 export function lines(D) {
   const hi = (D.rivers || []).filter(r => top(r)), fog = (D.air || []).filter(a => a.id !== 'SMP' && foggy(a)), wet = (D.air || []).filter(a => a.day != null && a.id !== 'SMP').sort((a, b) => b.day - a.day)[0], o = [];
   if (D.rivers?.length) o.push(['river', hi.length ? hi.map(r => `${r.name}: ${riverSay(r).toLowerCase()}`).join('. ') : `None of ${D.rivers.length} river gauges near flood level`]);
-  if (wet) o.push(['rain', `${inches(wet.day)} in of rain today, ${wet.name}`]); if (fog.length) o.push(['fog', `${why(fog[0])} at ${fog.map(a => a.name).join(', ')}`]);
+  if (wet) o.push(['rain', `${inches(wet.day)} in of rain by ${clock(wet.t)}, ${wet.name}`]); if (fog.length) o.push(['fog', `${why(fog[0])} at ${fog.map(a => a.name).join(', ')}`]);
   return o;
 }
 // Three tiles for the first card
 export function now3(D, tile) {
   const low = (D?.air || []).filter(a => a.id !== 'SMP'); if (!low.length && !D?.rivers?.length) return '';
   const wet = low.filter(a => a.day != null).sort((a, b) => b.day - a.day)[0], see = low.filter(a => a.see != null).sort((a, b) => a.see - b.see)[0], hi = (D.rivers || []).filter(r => top(r));
-  return `<h3 class="rn">Right now</h3><ul class="trio">${wet ? tile('rain', `${wet.day < .01 && wet.day > 0 ? 'Trace' : wet.day.toFixed(2) + ' in'}`, `rain today, ${wet.name}`) : tile('rain', '?', 'rain not known', 'dim')}${see ? tile('fog', `${far(see.see)} mi`, `you can see, ${see.name}`, see.see <= 1 ? 'warn-t' : '') : tile('fog', '?', 'view not known', 'dim')}${D.rivers?.length ? tile('river', hi.length || 'None', hi.length ? `of ${D.rivers.length} rivers near or over flood level` : `of ${D.rivers.length} rivers near flood level`, hi.length ? 'warn-t' : '') : tile('river', '?', 'rivers not known', 'dim')}</ul>`;
+  return `<h3 class="rn">Right now</h3><ul class="trio">${wet ? tile('rain', `${wet.day < .01 && wet.day > 0 ? 'Trace' : wet.day.toFixed(2) + ' in'}`, `rain by ${clock(wet.t)}, ${wet.name}`) : tile('rain', '?', 'rain not known', 'dim')}${see ? tile('fog', `${far(see.see)} mi`, `you can see, ${see.name}`, see.see <= 1 ? 'warn-t' : '') : tile('fog', '?', 'view not known', 'dim')}${D.rivers?.length ? tile('river', hi.length || 'None', hi.length ? `of ${D.rivers.length} rivers near or over flood level` : `of ${D.rivers.length} rivers near flood level`, hi.length ? 'warn-t' : '') : tile('river', '?', 'rivers not known', 'dim')}</ul>`;
 }
 // What of this matters on one way: rain or fog at the closest station, a river at or near flood level within 2 miles
 export function onWay(D, coords, dist, foot) {
@@ -47,5 +47,5 @@ export function onWay(D, coords, dist, foot) {
 }
 export function card(x, top_, row) {
   if (x.kind === 'river') return top_(x.name, 'Weather Service river gauge') + `<ul class="facts">${row('river', riverSay(x), x.v ? `${x.v}, ${clock(x.t)}` : 'The gauge has sent nothing for 12 hours')}${x.next != null ? row('clock', 'Forecast', `${SAY[x.next]} at the highest`) : ''}</ul><p class="fine">A flood level is for the river. Road closures are a separate layer: Reports.</p>`;
-  return top_(x.name, `Weather station, ${clock(x.t)}`) + `<ul class="facts">${row('fog', x.see == null ? 'View not known' : `You can see ${far(x.see)} mi${x.see >= 10 ? ' or more' : ''}`, foggy(x) ? why(x) : '')}${row('rain', raining(x) ? 'Raining' : 'No rain reported', `${inches(x.hour)} in in the last hour, ${inches(x.day)} in today`)}${x.f == null ? '' : row('snow', `${Math.round(x.f)}°F`, '')}</ul>`;
+  return top_(x.name, `Weather station, ${clock(x.t)}`) + `<ul class="facts">${row('fog', x.see == null ? 'View not known' : `You can see ${far(x.see)} mi${x.see >= 10 ? ' or more' : ''}`, foggy(x) ? why(x) : '')}${row('rain', raining(x) ? 'Raining' : 'No rain reported', `${inches(x.hour)} in in the last hour, ${inches(x.day)} in since midnight`)}${x.f == null ? '' : row('snow', `${Math.round(x.f)}°F`, '')}</ul>`;
 }

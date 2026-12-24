@@ -13,7 +13,7 @@ for (const s of J('data/storms/list.json')) {
   const m = J(`data/storms/${s.id}/snow.json`);
   const py = `import sys,json;sys.path.insert(0,${JSON.stringify(path.join(root, 'tools'))});import numpy as np,snow;m=json.load(open('data/storms/${s.id}/snow.json'));r=np.array([[x['lon'],x['lat'],x['in'],x['ft']] for x in m['reports']],float);p=np.array(json.loads(sys.stdin.read()));e=snow.estimate(p[:,0],p[:,1],p[:,2],r,(m['a'],m['b']),grid=m.get('grid'));print(json.dumps({'e':[None if v!=v else float(v) for v in e],'c':[float(v) for v in snow.fit(r)]}))`;
   try {
-    const o = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], { input: JSON.stringify(pts) })), js = pts.map(p => snowAt(m, ...p).inches);
+    const o = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], { input: JSON.stringify(pts), timeout: 60000, killSignal: 'SIGKILL' })), js = pts.map(p => snowAt(m, ...p).inches);
     const worst = Math.max(...o.e.map((v, i) => v === null || js[i] === null ? (v === js[i] ? 0 : 9) : Math.abs(v - js[i]))), c = fit(m.reports);
     ok(`snow sums agree with Python, storm ${s.id}`, worst < 1e-6 && Math.abs(c.a - o.c[0]) + Math.abs(c.b - o.c[1]) < 1e-6, `worst difference ${worst.toExponential(1)} in over ${pts.length} places, ${js.filter(v => v === null).length} with no estimate`);
     if (m.grid) {
