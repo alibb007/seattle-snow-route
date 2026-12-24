@@ -103,16 +103,16 @@ A route shows how many bridges are on it and how much of it gets little winter s
 
 **Winter sun.** For points about 25 m apart along each road, we look toward the sun every 20 minutes of 21 December, and check whether a hill (USGS heights) or a tree (canopy height map) is in the way. Open flat ground gets 8.3 hours. A road counts as shaded under 2 hours, which is about 3 in 10 pieces of street. It is an estimate. Buildings are not in it, so downtown looks sunnier than it is. Bare trees count like evergreens, and the tree heights come from a computer model of satellite pictures.
 
-**Do they have more ice crashes?** State reports, 2018 to 2023. Dry-road crashes stand in for how much a place is driven. The rules were written down before the first run.
+**Do they have more ice crashes?** State reports, 2018 to 2023. Dry-road crashes stand in for how much a place is driven. The rules were written down before the first run. One was added after it: the first run had put 691 freeway crashes on the street bridges above them, so a crash now counts only when the police report agrees that it was on a street or on a state route. Before that fix, bridges on city streets came out at 1.9 times.
 
 | Compared | Crashes on snow or ice | Times | Likely range |
 |---|---|---|---|
-| Streets with under 2 hours of sun against 4 or more, equally steep | 299 and 1,129 | 2.2 | 1.8 to 2.7 |
+| Streets with under 2 hours of sun against 4 or more, equally steep | 289 and 1,055 | 2.2 | 1.8 to 2.7 |
 | The same, on the same road too | | 1.6 | 1.3 to 2.3 |
-| The same, at the same height above the sea | | 1.9 | 1.7 to 2.3 |
-| All bridges against the rest of the same road | 593 and 3,357 | 1.0 | 0.9 to 1.1 |
-| Bridges on city streets | 81 and 1,852 | 1.9 | 1.3 to 2.5 |
-| Bridges on highways | 512 and 1,505 | 0.9 | 0.8 to 1.0 |
+| The same, at the same height above the sea | | 1.9 | 1.6 to 2.3 |
+| All bridges against the rest of the same road | 565 and 3,241 | 1.0 | 0.9 to 1.1 |
+| Bridges on city streets | 61 and 1,747 | 2.3 | 1.5 to 3.3 |
+| Bridges on highways | 504 and 1,494 | 0.9 | 0.8 to 1.0 |
 
 So shade stands out, and bridges do on streets only. Crews may treat highway bridges first; the records do not say. Shaded streets may differ in other ways, such as less traffic or later plowing.
 
