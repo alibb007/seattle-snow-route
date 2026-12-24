@@ -2,10 +2,9 @@ import * as cams from './cams.js';
 import { isLive } from './live.js';
 import { icon } from './icons.js';
 import { esc } from './net.js';
-import { stamp, clock, now, day, hour } from './time.js';
+import { stamp, clock, now, day } from './time.js';
 import { snowAt, km } from './snow.js';
 import { KINDS } from './people.js';
-import { WHO } from './feeds.js';
 import { cityName } from './search.js';
 import { LOOK, STEPS } from './map.js';
 import { scene, empty, sum } from './car.js';
@@ -42,32 +41,23 @@ export function lineDist(lon, lat, coords) {   // km to the nearest piece of a l
   }
   return best;
 }
-export function plowOf(D, id, lon, lat, T) {
-  if (D.byBlock) { const p = D.byBlock.get(id); return p && p.t <= T ? p : null; }
-  let b = null; for (const f of D.seen.features) if ((!b || f.properties.t > b.t) && lineDist(lon, lat, f.geometry.coordinates) < .014) b = f.properties; return b;
-}
-// Seattle's own reports only count while their layer is on, so no town looks quieter just because it does not publish
-export const counted = (S, r) => !r.sea || S.layers.sea;
 export function block(p, at, S) {
   const D = S.data, T = S.t, city = cityName(p.c), named = !['Unnamed', 'Street'].includes(p.n);
-  const sn = D?.snow ? snowAt(D.snow, at[0], at[1], p.e, D.live ? null : T) : null, plow = D && plowOf(D, p.i, at[0], at[1], T);
-  const near = (D?.people || []).filter(r => r.t <= T && r.kind !== 'depth' && counted(S, r)).map(r => [km(at[0], at[1], r.lon, r.lat), r]).filter(x => x[0] < .8).sort((a, b) => b[1].t - a[1].t);
+  const sn = D?.snow ? snowAt(D.snow, at[0], at[1], p.e, D.live ? null : T) : null;
+  const near = (D?.people || []).filter(r => r.t <= T && r.kind !== 'depth').map(r => [km(at[0], at[1], r.lon, r.lat), r]).filter(x => x[0] < .8).sort((a, b) => b[1].t - a[1].t);
   const ice = S.crash ? S.crash.spots.filter(x => x[5].includes(p.i)).reduce((a, x) => a + x[2], 0) : null, inch = sn?.inches, last = near[0], more = [];
   const known = closuresKnown(D), shutNear = openShut(D, T).some(l => lineDist(at[0], at[1], l) < .8);
-  // Four yes-or-no facts, each a coloured tile
+  // Three yes-or-no facts, each a coloured tile
   const quad = [
     p.p ? tile('route', 'Plow route', ROUTE[Object.keys(ROUTE).find(k => p.p.startsWith(k))], 'yes') : tile('route', HAS_ROUTES[city] ? 'No plow route' : 'Route not known', HAS_ROUTES[city] ? `on ${city}'s map` : 'no map we can read', 'dim'),
-    plow ? tile('plow', 'Plow seen', (plow.about ? hour : stamp)(plow.t), 'yes') : tile('plow', 'No plow record', 'one may have come', 'dim'),
     shutNear && !near.some(x => x[1].kind === 'shut') ? tile('shut', 'Road closed', 'by the county, within half a mile', 'warn-t') : near.length ? tile(KINDS[last[1].kind].icon, `${near.length} report${near.length > 1 ? 's' : ''}`, 'within half a mile', 'warn-t') : known ? tile('shut', 'No closure', 'within half a mile', 'dim') : tile('shut', 'Not known', 'closures did not load', 'dim'),
     ice === null ? tile('crash', 'Not known', 'crash records did not load', 'dim') : tile('crash', `${ice || 'No'} ice crash${ice === 1 ? '' : 'es'}`, `here, ${S.crash.years.join(' to ')}`, ice ? 'warn-t' : 'dim')];
   if (near.length) more.push(row('chat', 'Reports nearby', near.slice(0, 3).map(([d, r]) => `${KINDS[r.kind].name}, ${miles(d)}, ${stamp(r.t)}`).join('<br>')));
   if (inch != null) more.push(row('snow', 'Snow is an estimate', `${sn.noaa ? 'From NOAA\'s snowfall map. ' : `Nearest report: ${sn.near.in} in, ${miles(sn.nearKm)} away, ${stamp(sn.near.t)}. `}Worked out from the height of the street and ${D.snow.reports.length} snow reports, ${days(D.snow.reports.map(r => r.t))}. Snow that fell, not snow on the road now.${D.snow.miss ? ` Tested on the reports themselves, it was off by ${D.snow.miss} in on average.` : ''}`));
   if (p.s != null) more.push(row('hill', `${Math.round(p.d * 3.28084 / 10) * 10} ft long`, `From ${p.l.toLocaleString('en-US')} to ${p.h.toLocaleString('en-US')} ft. The slope is drawn at its true angle`));
-  if (plow) more.push(row('plow', 'Plow record', WHO[plow.w]));
-  if (!plow && city === 'Seattle' && !D?.live) more.push(row('plow', 'No plow record saved', 'Seattle\'s plow map was already empty when we read it'));
   const where = [p.b ? esc(p.b) : p.k ? (p.c === 0 ? `${p.k} block` : `Near number ${Math.round(p.k / 100) * 100 || p.k}`) : '', city].filter(Boolean).join('. ');
   const snowSay = inch != null ? [inch < .25 ? '0 in' : inch.toFixed(1) + ' in', 'of snow, estimate'] : ['?', sn ? 'no snow estimate here' : 'too few snow reports now'];
-  return top(named ? p.n : 'Unnamed street', where) + `<div class="hillview">${wedge(p.s, inch, S.theme)}<div class="two-n"><p><strong>${p.s == null ? '?' : p.s + '%'}</strong><span>${p.s == null ? 'steepness not known' : steepWord(p.s).toLowerCase()}</span></p><p><strong>${snowSay[0]}</strong><span>${snowSay[1]}</span></p></div></div>${camsAt(S, at)}<ul class="trio quad">${quad.join('')}</ul><div class="pair"><button data-end="from">${icon('route', 20)}Start here</button><button data-end="to">${icon('hill', 20)}Go here</button></div>${bus.html(S.metro, [['', at]], S.data?.saved)}<details><summary>More about this street</summary><ul class="facts">${more.join('')}</ul></details>`;
+  return top(named ? p.n : 'Unnamed street', where) + `<div class="hillview">${wedge(p.s, inch, S.theme)}<div class="two-n"><p><strong>${p.s == null ? '?' : p.s + '%'}</strong><span>${p.s == null ? 'steepness not known' : steepWord(p.s).toLowerCase()}</span></p><p><strong>${snowSay[0]}</strong><span>${snowSay[1]}</span></p></div></div>${camsAt(S, at)}<ul class="trio facts3">${quad.join('')}</ul><div class="pair"><button data-end="from">${icon('route', 20)}Start here</button><button data-end="to">${icon('hill', 20)}Go here</button></div>${bus.html(S.metro, [['', at]], S.data?.saved)}<details><summary>More about this street</summary><ul class="facts">${more.join('')}</ul></details>`;
 }
 export const camCard = (c, S) => top('Live camera', '') + camera(c, '', !S.data?.live, closeCams(S.camRows, c[1], c[2]).filter(x => S.camRows[x[1]] !== c).map(x => x[1] + ':' + x[0].toFixed(3)));
 export const reportCard = rows => top(rows.length > 1 ? `${rows.length} reports here` : KINDS[rows[0].kind].name, '') + `<ul class="facts">${rows.slice(0, 12).map(r => row(KINDS[r.kind].icon, r.kind === 'depth' ? `${r.in} in of snow measured` : KINDS[r.kind].name, `${r.note ? esc(r.note) + '<br>' : ''}${stamp(r.t)}${r.place && !r.note ? '. ' + esc(r.place.replace(/^(\d+) ([NSEW]+) /, '$1 mi $2 of ')) : ''}`)).join('')}</ul>`;
@@ -138,7 +128,7 @@ function onFoot(W, S) {
 }
 export function route(W, S) {
   if (W.plan.foot) return onFoot(W, S);
-  const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst] || R.steps[0], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && counted(S, r) && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
+  const P = W.plan, R = P[W.pick], D = S.data, w = R.steps[R.worst] || R.steps[0], c = S.car, near = (D?.people || []).filter(r => r.t <= S.t && r.kind !== 'depth' && lineDist(r.lon, r.lat, R.coords) < .1), li = [];
   const shut = shutOn(R, S), L = level(R, S), other = P[W.pick === 'quick' ? 'easy' : 'quick'], L2 = level(other, S), more = Math.round(P.easy.sec / 60) - Math.round(P.quick.sec / 60);
   if (shut.length) li.push(row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on'));
   if (!closuresKnown(D)) li.push(row('shut', 'County closures not known', 'The closure feed has not answered'));
@@ -147,7 +137,7 @@ export function route(W, S) {
   li.push(plowed == null ? row('plow', 'No plow route file for these streets', 'Highways are not counted') : row('plow', `${plowed}% of the streets are on a plow route`, bare > 160 ? `Not counted: highways, and ${miles(bare / 1000)} where we have no route file` : 'Highways are not counted'));
   li.push(row('crash', S.crash ? `${R.crashes || 'No'} past crash${R.crashes === 1 ? '' : 'es'} on snow or ice` : 'Crash records did not load', S.crash ? `${S.crash.years.join(' to ')}. Busy roads have more of every crash` : ''));
   if (W.sky && D?.live) li.push(row('snow', `Lowest ${W.sky.low}°F in the next 12 hours`, `At the steepest part, ${W.sky.when}. Weather Service forecast${W.sky.low > 32 ? '. Above freezing' : W.sky.wet ? '. Wet roads can freeze' : '. The road may be dry'}`));
-  li.push(row('chat', `${near.length || 'No'} ${S.layers.sea ? 'report' + (near.length === 1 ? '' : 's') : near.length === 1 ? 'closure or alert' : 'closures or alerts'} within 330 ft of the way`, D?.live ? 'Last 24 hours' : `Up to ${stamp(S.t)}`));
+  li.push(row('chat', `${near.length || 'No'} report${near.length === 1 ? '' : 's'} within 330 ft of the way`, D?.live ? 'Last 24 hours' : `Up to ${stamp(S.t)}`));
   const tab = (k, n) => { const l = level(P[k], S).n; return `<button data-way="${k}" aria-pressed="${W.pick === k}"><b>${n}</b><strong>${mins(P[k].sec)}</strong><span class="lv l${l}"><i></i>${LEVELS[l]}, ${P[k].steep}%</span></button>`; };
   const tip = P.one ? 'We found no gentler way.' : W.pick === 'quick' && P.easy.steep < P.quick.steep ? `The gentler way ${more > 0 ? `takes ${more} min more and ` : ''}tops out at ${P.easy.steep}%.` : W.pick === 'easy' && P.easy.steep < P.quick.steep ? `${more > 0 ? more + ' min more' : 'About as quick'}, and it skips a ${P.quick.steep}% hill.` : L.n === 2 && L2.n === 2 ? 'Both ways have a steep part.' : '';
   return `${head(W)}${by(W)}

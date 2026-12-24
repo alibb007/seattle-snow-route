@@ -5,7 +5,7 @@ import { stamp, clock, day } from './time.js';
 import { PEOPLE, KINDS } from './people.js';
 import { shares, inCounty } from './snow.js';
 import { empty, pic, DRIVE, TIRES, GAP } from './car.js';
-import { levelNow, ride, counted } from './card.js';
+import { levelNow, ride } from './card.js';
 const head = t => `<header><h2 id="panel-h" tabindex="-1">${t}</h2><button class="ib" data-close aria-label="Close">${icon('x')}</button></header>`;
 // Snow coming down, hour by hour: the mean over the whole map
 export function falling(m, from, to) { const g = m.grid, last = g.cum.at(-1), all = last.reduce((a, b) => a + b, 0), at = t => shares(m, t).reduce((a, f, k) => a + f * last[k], 0) / all, o = []; for (let t = from; t < to; t += 3600) o.push(Math.max(0, at(t + 3600) - at(t))); return o; }
@@ -35,10 +35,10 @@ function news(S) {
   return (a.length ? `<h3>Local news</h3><ul class="press">${a.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><span>${esc(x.site)}, ${stamp(x.t)}</span></li>`).join('')}</ul>` : '') + (L.posts ? `<p class="sub">${L.posts.n} public Mastodon post${L.posts.n === 1 ? '' : 's'} about snow or ice under Seattle tags in the last day. <a href="https://mastodon.social/tags/seattle" target="_blank" rel="noopener">Read them there</a></p>` : '');
 }
 export function people(S) {
-  const D = S.data, upto = (D?.people || []).filter(r => r.t <= S.t), n = k => upto.filter(r => r.kind === k).length, last = [...upto].reverse().filter(r => r.kind !== 'depth' && counted(S, r)).slice(0, 8);
-  const src = p => { const st = D?.status?.[p.id], c = p.id === 'city' ? n('snow') + n('branch') : n(p.id); return `<li class="">${icon(p.icon)}<b>${p.name}</b><span>${p.id === 'road' && !D?.live && !c ? 'Kept since 22 Dec' : st && st.n === null ? 'Did not answer' : c.toLocaleString('en-US')}</span></li>`; }, some = f => `<ul class="src">${PEOPLE.filter(f).map(src).join('')}</ul>`;
-  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}. The same sources for every town.</p>${some(p => !p.sea)}
-  <h3>Seattle only</h3><p class="sub">We found no other city that publishes these. They have their own layer and never count toward a route unless you switch it on.</p>${some(p => p.sea)}<button class="go" data-layer="sea">${icon('chat')}${S.layers.sea ? 'Hide them' : 'Show them on the map'}</button>${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
+  const D = S.data, upto = (D?.people || []).filter(r => r.t <= S.t), n = k => upto.filter(r => r.kind === k).length, last = [...upto].reverse().filter(r => r.kind !== 'depth').slice(0, 8);
+  const src = p => { const st = D?.status?.[p.id], c = p.id === 'city' ? n('snow') + n('branch') : n(p.id); return `<li class="">${icon(p.icon)}<b>${p.name}</b><span>${p.id === 'road' && !D?.live && !c ? 'Kept since 22 Dec' : st && st.n === null ? 'Did not answer' : c.toLocaleString('en-US')}</span></li>`; };
+  return `<h3>Reports, the whole county</h3><p class="sub">${D?.live ? 'Last 24 hours' : 'Up to ' + stamp(S.t)}.</p><ul class="src">${PEOPLE.map(src).join('')}</ul><p class="sub">Service requests and 911 calls come from Seattle. We found no other city that publishes them, so other towns can look quieter here than they are.</p>
+  ${news(S)}<h3>Newest</h3>${last.length ? `<ul class="new">${last.map(r => `<li><button data-go="${r.lon},${r.lat}">${icon(KINDS[r.kind].icon)}<b>${KINDS[r.kind].name}</b><span>${stamp(r.t)}</span></button></li>`).join('')}</ul>` : '<p class="sub">Nothing reported.</p>'}`;
 }
 // ---- insights: the same tiles as the page
 let told = null;

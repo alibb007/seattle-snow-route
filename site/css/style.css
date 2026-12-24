@@ -265,7 +265,7 @@ blockquote { margin: 6px 0; font-size: 15px; color: var(--ink2); } blockquote::b
 
 /* The street card: the hill, the camera, four facts */
 .hillview { border-radius: 14px; overflow: hidden; background: linear-gradient(var(--sky1), var(--sky2)); margin-top: 12px; } .hillview > svg { display: block; width: 100%; height: auto; } .two-n { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 2px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; } .two-n p { padding: 10px 14px 8px; } .two-n p + p { border-left: 2px solid var(--line); } .two-n strong { display: block; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.02em; } .two-n span { font-size: 16px; font-weight: 600; }
-.hillview + .cam { border: 0; margin-top: 0; } .trio.quad { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+.hillview + .cam { border: 0; margin-top: 0; } .facts3 { margin-top: 12px; } .facts3 strong { font-size: 19px; line-height: 1.15; }
 #card .pair { margin-top: 12px; }
 #panel.big-p { width: min(660px, calc(100vw - 32px)); } .has-panel:has(.big-p) :is(.tools, .zoom, .foot) { visibility: hidden; }
 @media (max-width: 899px) { #panel.big-p { inset: 0; width: auto; border-radius: 0; } }

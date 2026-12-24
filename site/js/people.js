@@ -1,6 +1,5 @@
 // "What people say": every source is one adapter with the same shape.
 //   id, name, icon        what the page shows
-//   sea                   only Seattle publishes it, so it has its own layer and is never counted for the whole county
 //   storm(files)          rows saved for a past storm
 //   live(net, since)      rows of the last day, read from the public feed
 // A row is {t: seconds, lon, lat, kind: one of KINDS, in?, place?, note?}. Never a name, handle or address.
@@ -14,15 +13,15 @@ export const KINDS = {
   depth: { name: 'Snow measured', icon: 'depth', color: '#0b2f4f' },
 };
 export const PEOPLE = [
-  { id: 'city', name: 'Service requests', icon: 'snow', sea: 1,
+  { id: 'city', name: 'Seattle service requests', icon: 'snow',
     storm: f => f.reports.city.filter(r => r[0] === 'snow' || r[0] === 'branch').map(([kind, t, lon, lat]) => ({ kind, t, lon, lat })),
     live: async (net, since) => (await net.json(`${SEA}5ngg-rpne.json?$select=webintakeservicerequests,createddate,latitude,longitude&$where=createddate>'${iso(since)}' AND webintakeservicerequests in('Snow and Ice','Vegetation Near Power Lines')&$limit=2000`))
       .filter(x => x.latitude).map(x => ({ kind: KIND[x.webintakeservicerequests], t: fromLocal(x.createddate), lon: +x.longitude, lat: +x.latitude })) },
-  { id: 'wires', name: '911: wires down', icon: 'wires', sea: 1,
+  { id: 'wires', name: 'Seattle 911: wires down', icon: 'wires',
     storm: f => f.reports.city.filter(r => r[0] === 'wires').map(([kind, t, lon, lat]) => ({ kind, t, lon, lat })),
     live: async (net, since) => (await net.json(`${SEA}kzjm-xkqj.json?$select=datetime,latitude,longitude&$where=datetime>'${iso(since)}' AND type='Wires Down'&$limit=1000`))
       .filter(x => x.latitude).map(x => ({ kind: 'wires', t: fromLocal(x.datetime), lon: +x.longitude, lat: +x.latitude })) },
-  { id: 'mvi', name: '911: crashes', icon: 'crash', sea: 1,
+  { id: 'mvi', name: 'Seattle 911: crashes', icon: 'crash',
     storm: f => f.reports.city.filter(r => r[0] === 'mvi').map(([kind, t, lon, lat]) => ({ kind, t, lon, lat })),
     live: async (net, since) => (await net.json(`${SEA}kzjm-xkqj.json?$select=datetime,latitude,longitude&$where=datetime>'${iso(since)}' AND type like 'MVI%25'&$limit=1000`))
       .filter(x => x.latitude).map(x => ({ kind: 'mvi', t: fromLocal(x.datetime), lon: +x.longitude, lat: +x.latitude })) },

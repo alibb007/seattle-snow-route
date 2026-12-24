@@ -20,8 +20,8 @@ import * as bus from './bus.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), small = matchMedia('(max-width: 899px)');
 const themeNow = () => root.dataset.theme || (darkQ.matches ? 'dark' : 'light');
-const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, seen: false, people: true, sea: false, cams: true, ice: false, wet: false }, car: null, way: null, crash: null, ice: null, rec: null };
-const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['seen', 'Plow seen', 'plow'], ['people', 'Reports, whole county', 'chat'], ['sea', 'Seattle\'s own reports', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['wet', 'Rain, rivers and fog', 'rain'], ['cams', 'Live Cameras', 'cam']];
+const S = { theme: themeNow(), t: 0, data: null, pick: null, tilt: false, camRows: [], people: null, cams: null, towns: null, layers: { snow: true, routes: false, people: true, cams: true, ice: false, wet: false }, car: null, way: null, crash: null, ice: null, rec: null };
+const LAYERS = [['snow', 'Snow estimate', 'snow'], ['routes', 'Plow routes', 'route'], ['people', 'Reports, whole county', 'chat'], ['ice', 'Past ice crashes', 'crash'], ['wet', 'Rain, rivers and fog', 'rain'], ['cams', 'Live Cameras', 'cam']];
 let story = false, before = null;
 let ready; const up = new Promise(r => { ready = r; });   // the map can be drawn on
 let map, storms = [], which = null, shown = null, playing = 0, from = null;
@@ -47,7 +47,7 @@ function legend() {
   const C = LOOK[S.theme], names = ['0', '5', '10', '15', '20+'];
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
     + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>${S.data.carry ? 'Snow<u> that fell</u> ' + S.data.carry : 'Snow estimate'}, in<u>ches</u></b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
-    + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
+    + (S.layers.routes || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
   $('#mini').innerHTML = $$('#legend .lg:not(.two)').map((g, i) => `<b>${i ? 'Snow' : 'Steep'}</b><i>${[...g.querySelectorAll('li i')].map(x => `<u style="${x.getAttribute('style')}"></u>`).join('')}</i>`).join('');
 }
 // ---- phones: the search, the card and the colour key each fold away, so the map keeps most of the screen
@@ -68,16 +68,14 @@ $('#card').addEventListener('click', e => { if (small.matches && (e.target.close
 folded('foot', true);
 // ---- time in the storm
 const count = (k, t) => S.data.people.filter(r => r.kind === k && r.t <= t).length;
-const newest = D => { const a = D.seen.features.map(f => f.properties), b = a.filter(p => !p.about), t = Math.max(...(b.length ? b : a).map(p => p.t)); return (b.length ? time.stamp : time.hour)(t); };
 function timebar() {
   const D = S.data, el = $('#time');
   if (!D) { el.innerHTML = ''; return; }
   if (D.live) {
-    const bad = Object.values(D.status).filter(s => s.n === null), al = D.alerts || [], sv = D.saved, wide = D.people.filter(r => !r.sea).length;
+    const bad = Object.values(D.status).filter(s => s.n === null), al = D.alerts || [], sv = D.saved, wide = D.people.length;
     el.className = 'now';
     el.innerHTML = `<div class="nowrow"><b>Last 24 hours, read ${time.clock(D.to)}</b><button id="again">Read again</button></div><ul>
       <li>${icon('snow')}<span>${al.length ? al.map(a => esc(a.name)).join('. ') : D.status.nws.n === null ? 'Warnings did not answer' : 'No Weather Service warning in the county'}</span></li>
-      <li>${icon('plow')}<span>${D.seen.features.length ? `Last plow record ${newest(D)}` : 'No plow record'}</span></li>
       <li>${icon('chat')}<span>${wide} report${wide === 1 ? '' : 's'} across the county</span></li>
       ${sv?.metro?.length ? `<li>${icon('route')}<span>${sv.metro.length} Metro snow notice${sv.metro.length > 1 ? 's' : ''}</span></li>` : ''}
       ${wet.lines(D).map(([i, t]) => `<li>${icon(i)}<span>${esc(t)}</span></li>`).join('')}</ul>
@@ -101,8 +99,8 @@ function label() {
 function at(t) {
   S.t = Math.min(S.data.to, Math.max(S.data.from, t));
   if (map.getLayer('people')) {
-    const up = ['<=', ['get', 't'], S.t], L = S.layers, some = L.sea ? (L.people ? up : ['all', up, ['has', 'sea']]) : ['all', up, ['!', ['has', 'sea']]];
-    map.setFilter('people', some); map.setFilter('seen', up); map.setFilter('fresh', ['all', some, ['>', ['get', 't'], S.t - 3600]]); map.setFilter('shut', ['all', up, ['>', ['get', 'end'], S.t]]);
+    const up = ['<=', ['get', 't'], S.t], soon = ['>', ['get', 't'], S.t - 3600];
+    map.setFilter('people', up); map.setFilter('fresh', ['all', up, soon]); map.setFilter('shut', ['all', up, ['>', ['get', 'end'], S.t]]);
   }
   letItSnow(); label(); if (!playing) again();
 }
@@ -120,7 +118,7 @@ function play(from0) {
     const end = pace.at(-1)[0], p0 = inv(S.t), t0 = performance.now(); let was = S.t;
     const tick = () => {
       const p = p0 + performance.now() - t0; at(when(p)); $('#tr').value = S.t; show_.tell(D, S.t, p >= end - READ);
-      if (!calm.matches) for (const r of D.people) if (r.t > was && r.t <= S.t && (r.sea ? S.layers.sea : S.layers.people)) show_.pop(r);
+      if (!calm.matches) for (const r of D.people) if (r.t > was && r.t <= S.t && S.layers.people) show_.pop(r);
       was = S.t; if (p >= end) stop();
     };
     playing = setInterval(tick, calm.matches ? 1300 : 130); if (!calm.matches) show_.start(map, D, () => S.t, () => S.theme === 'dark'); tick();
@@ -147,7 +145,7 @@ function quit(route) {
 function take(D) {
   if ((D.rivers || []).some(r => wet.top(r)) && S.layers.wet === false && !take.wet) { take.wet = true; S.layers.wet = true; if (before) before.wet = true; }   // a river near flood level shows itself, once
   S.data = D; S.t = D.to; if (S.way) makeWay(true);   // other snow, so the way and its numbers are worked out again
-  S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}), ...(r.sea ? { sea: 1 } : {}) })));
+  S.people = FC(D.people.map((r, i) => pt([r.lon, r.lat], { kind: r.kind, t: r.t, n: i, ...(r.in != null ? { in: r.in } : {}) })));
   chrome(); draw(); again(); if (!$('#panel').hidden) openPanel($('#panel').dataset.kind);
 }
 // Snow of a storm that ended less than three days ago may still lie there: it stays on the map, with its dates, unless new snow has been measured
@@ -165,7 +163,7 @@ async function load(id, fresh) {
     if (id !== 'now') { take(S.past); timebar(); return; }
     if (S.live && !fresh && time.now() - S.live.to < 600) { take(S.live); timebar(); return; }
     $('#time').className = 'now'; $('#time').innerHTML = reading;
-    if (!S.data) take(carry({ id, live: true, from: time.now() - 86400, to: time.now(), name: 'Now', snow: null, pic: null, seen: FC([]), people: [], closures: FC([]), alerts: [], status: {} }));   // the snow first, the feeds when they answer
+    if (!S.data) take(carry({ id, live: true, from: time.now() - 86400, to: time.now(), name: 'Now', snow: null, pic: null, people: [], closures: FC([]), alerts: [], status: {} }));   // the snow first, the feeds when they answer
     const D = carry(await feeds.live((n, m) => { const p = $('#time progress'); if (p && which === id) { p.max = m; p.value = n; } }));
     if (which !== id) return;
     S.live = D; take(D); timebar();
@@ -218,7 +216,7 @@ function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.w
 function hello() { if (S.way || shown) return; show(card.story(S)); story = true; foldCard(true); }
 // With a route on the map the form folds to one line, and the pins step aside so the way can be seen
 function fold() { const on = !!S.way; document.body.classList.toggle('has-way', on); document.body.classList.remove('editing');
-  if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = S.layers.sea = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
+  if (on && !before) { before = { ...S.layers }; S.layers.people = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
 function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); folded('deck', deckOff); shown = null; setPick(null); }
 function setPick(id) { S.pick = id; if (map.getLayer('pick-o')) map.setFilter('pick-o', ['==', ['get', 'i'], id || -1]); }
 function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); busy_(); }

@@ -11,9 +11,8 @@ How each number is made, how it was checked, and what is not known.
 | Check on that method | On 23,617 Seattle blocks it is typically 0.45 points off the city's number, and within 2 points on 98.3% |
 | Snow estimate | Height of the street plus 35 measured reports, nearer ones counting more. Above 1,500 ft, or more than 15 km from a report, NOAA's snowfall grid takes over. Leaving each report out in turn, it was off by 1.2 in on average and 5.7 in at worst |
 | Plow routes | Seattle, Bellevue, Kirkland, Redmond, Burien, Kent, King County |
-| Plow records | King County, Redmond. Seattle's map was already empty on 22 December, when we first read it |
-| Reports, the whole county | Measured snow, county road closures, state road alerts. The same sources for every town |
-| Reports, Seattle only | Service requests, 911 wires down and crash calls. We found no other city that publishes these, so they have their own layer, off at the start |
+| Plow records | Kept in the storm record only: King County, Redmond. The map does not show where a plow has been |
+| Reports | One layer for the whole county: measured snow, county road closures, state road alerts, and Seattle's service requests, 911 wires down and crash calls. We found no other city that publishes those last three, so another town can look quieter than it is |
 | News | Local headlines and a count of public Mastodon posts |
 | Routes | 182,125 pieces of road, searched in your browser. Where you go is not sent anywhere |
 | Past crashes | 3,950 on snow or ice, 2018 to 2023, from the state's reports for the whole county: 446 on Seattle streets, 1,418 on other streets, 2,086 on highways. Findings counts 3,972: the other 22 had no street within 50 ft, so the map leaves them out |
