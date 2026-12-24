@@ -21,8 +21,8 @@ export const raining = a => /RA|DZ/.test(a.code), foggy = a => a.see != null && 
 const far = v => v < 1 ? { .25: '¼', .5: '½', .75: '¾' }[v] || v.toFixed(2) : Math.round(v), why = a => /FG|BR/.test(a.code) ? 'Fog' : /SN/.test(a.code) ? 'Snow in the air' : 'Hard to see';
 export const inches = v => v == null ? '?' : v < .01 ? v > 0 ? 'under 0.01' : '0' : v.toFixed(2);
 export const riverSay = r => r.n > 0 ? SAY[r.n] : r.next > 0 ? `${SAY[r.next]} in the forecast` : r.n === null ? 'No new reading' : SAY[0];
-// Only a river with a reading or a forecast can be called calm
-const heard = D => (D?.rivers || []).filter(r => r.n !== null || r.next !== null);
+// Only a river with a fresh reading can be called calm; a forecast flood counts without one
+const heard = D => (D?.rivers || []).filter(r => r.n !== null || r.next > 0);
 export const color = x => x.kind === 'river' ? top(x) > 1 ? '#8f1d1d' : top(x) ? '#7a3b06' : '#1f587f' : foggy(x) ? '#4a2c91' : '#33475b';
 export const pinOf = x => (x.kind === 'river' ? 'river' : foggy(x) ? 'fog' : 'rain') + color(x);
 export const rows = D => [...(D?.rivers || []), ...(D?.air || [])];
