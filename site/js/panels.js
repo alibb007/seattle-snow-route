@@ -42,8 +42,8 @@ export function people(S) {
 }
 // ---- insights: the same tiles as the page
 let told = null;
-export function insights() { return head('Insights') + `<div class="ins"><div class="grid">${told ? build(told[0], told[1], 580, told[2], told[3]) : '<p>Reading the numbers</p>'}</div></div><p class="sub"><a href="methods.html">How we worked it out</a></p>`; }
-export async function fill(el) { if (!told) { const t = await files(); if (!t[0]) { el.querySelector('.grid').innerHTML = '<p>The numbers did not load. Close this and try again.</p>'; return; } told = t; if (el.dataset.kind !== 'insights') return; el.querySelector('.grid').innerHTML = build(told[0], told[1], 580, told[2], told[3]); } watch(el, el); }
+export function insights() { return head('Insights') + `<div class="ins"><div class="grid">${told ? build(told[0], told[1], 580, told[2], told[3], told[4]) : '<p>Reading the numbers</p>'}</div></div><p class="sub"><a href="methods.html">How we worked it out</a></p>`; }
+export async function fill(el) { if (!told) { const t = await files(); if (!t[0]) { el.querySelector('.grid').innerHTML = '<p>The numbers did not load. Close this and try again.</p>'; return; } told = t; if (el.dataset.kind !== 'insights') return; el.querySelector('.grid').innerHTML = build(told[0], told[1], 580, told[2], told[3], told[4]); } watch(el, el); }
 // ---- your car
 const pickRow = (k, title, list, on) => `<h3 id="c-${k}">${title}</h3><div class="picks n${list.length}" role="group" aria-labelledby="c-${k}">${list.map(([id, n]) => `<button data-car="${k}:${id}" aria-pressed="${on === id}">${pic[k](id)}<span>${n}</span></button>`).join('')}</div>`;
 export function car(S) {

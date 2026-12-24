@@ -60,6 +60,15 @@ function tested(L) {
   return tile('full test-t', `We tested the slip level: High places had <em>${v[2].toFixed(1)} times</em> the ice crashes`, `That is against Low places, on the same days and for the same amount of driving. The crashes are from other years than the ones we set the levels on.`, `${art}<p class="keys">Crashes on snow or ice against Low. The thin line is the likely range</p>`,
     [`${n(H.crashes)} crashes on ${H.days} days in Seattle, 2004 to 2017 and 2024 to 2026`, `High is most likely between ${l.high[1].toFixed(1)} and ${l.high[2].toFixed(1)} times, Medium between ${l.medium[1].toFixed(1)} and ${l.medium[2].toFixed(1)}`, `${Math.round(l.share_crashes[0] / 10)} in 10 of the crashes were still at Low places, because most driving is there`, 'The hill did most of the work. In these years, how deep the snow was told us almost nothing', 'It tests places, not whole routes or the steps for your car'], '<a href="methods.html#terms">Seattle crash records and NOAA weather stations</a>');
 }
+// ---- where ice can wait: little winter sun, and bridges
+function waits(I) {
+  if (!I) return ''; const s = I.shade, b = I.bridge_street, h = I.bridge_highway, per = (a, d) => a / d * 1000;
+  const bars = (rows, top) => `<div class="roads wait-b">${rows.map(([ic, t, v, say]) => `<div ${tip(say)}><span>${icon(ic, 24)}${t}</span><i><u style="--v:${v / top * 100}%"></u></i><b>${v.toFixed(1)}x</b></div>`).join('')}</div>`;
+  return tile('half', `Streets with <em>little winter sun</em> had ${s.times.toFixed(1)} times the ice crashes`, 'Compared with sunny streets that are just as steep, for the same amount of driving.', bars([['sun', '4 hours or more', 1, 'Streets with 4 hours or more of possible sun: the ones the others are compared with'], ['shade', 'Under 2 hours', s.times, `Streets with under 2 hours of possible sun: ${s.times.toFixed(1)} times`]], s.times) + '<p class="keys">Possible sun on 21 December, with hills and trees in the way</p>',
+      [`${n(s.ice)} snow and ice crashes on shaded streets, ${n(s.other_ice)} on sunny ones`, `Most likely between ${s.range[0].toFixed(1)} and ${s.range[1].toFixed(1)} times. On the same road it is still ${I.shade_road.times.toFixed(1)}`, 'Sun is an estimate. Buildings are not in it, and bare trees count like evergreens', 'Shaded streets may differ in other ways too'], `${CRASH}, <a href="methods.html#cold">tree and ground heights</a>`)
+    + tile('half', `On city streets, bridges had <em>${b.times.toFixed(1)} times</em> the ice crashes`, `Compared with the rest of the same street. On highways we found no difference.`, bars([['route', 'Same street', 1, 'The rest of the same street: what the bridges are compared with'], ['bridge', 'Street bridge', b.times, `Bridges on streets: ${b.times.toFixed(1)} times`], ['bridge', 'Highway bridge', h.times, `Bridges on highways, against the rest of the same highway: ${h.times.toFixed(1)} times`]], b.times) + '<p class="keys">Crashes on snow or ice for the same number of dry-road crashes</p>',
+      [`${b.ice} snow and ice crashes on street bridges and ${n(h.ice)} on highway bridges`, `Streets: most likely between ${b.range[0].toFixed(1)} and ${b.range[1].toFixed(1)} times. Highways: ${h.range[0].toFixed(1)} to ${h.range[1].toFixed(1)}`, `All bridges together come out at ${I.bridge.times.toFixed(1)}`], `${CRASH}, <a href="methods.html#cold">National Bridge Inventory</a>`);
+}
 // ---- the rest of the year
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function rain(W, F) {
@@ -70,11 +79,11 @@ function rain(W, F) {
       [`${n(W.n.reduce((a, x) => a + x[0], 0))} crashes on wet road and ${n(W.n.reduce((a, x) => a + x[1], 0))} on dry road, on streets`, `For wet road the real number is most likely between ${W.ratio[1].toFixed(1)} and ${W.ratio[2].toFixed(1)} times`, 'So the slip level counts snow and ice, and rain gets its own line'], CRASH)
     + tile('half', `In ${nm(hi)}, <em>${Math.round(m[hi])} in 100</em> crashes happen on wet road`, `In ${nm(lo)} it is ${Math.round(m[lo])}.`, cols, [`${n(W.months[hi][0])} of ${n(W.months[hi][1])} crashes in ${nm(hi)}`, 'It rains more then, so more driving is on wet road too'], CRASH);
 }
-export function build(F, news, width, L, W) {
+export function build(F, news, width, L, W, I) {
   const P = F.storm.places, r = F.steep15, D = F.days, worst = D.list.find(d => d[0] === D.top[0]), clear = { n: F.falling.ice.of - F.falling.ice.n, lo: 100 - F.falling.ice.hi, hi: 100 - F.falling.ice.lo };
   return storm(news) + tile('hero wide-t', `Snow and ice crashes are <em>${r.ratio.toFixed(0)} times</em> as common on the steepest streets`, `For every 1,000 crashes on dry road, flat streets had ${F.steep[0].toFixed(0)} on snow or ice. Streets of 15% or steeper had ${F.steep[3].toFixed(0)}.`, `${hills(F)}<p class="keys">Crashes on snow or ice for every 1,000 on dry road, by how steep the street is</p>`,
       [`${r.slick} crashes on snow or ice and ${n(r.dry)} on dry road, on streets of 15% or more`, `The real number is most likely between ${r.lo.toFixed(0)} and ${r.hi.toFixed(0)} times`, `Hills also get more snow. Between streets at the same height it is still ${r.same_height.toFixed(1)} times`], `${CRASH}, matched to the steepness of each street`)
-    + tested(L)
+    + tested(L) + waits(I)
     + tile('half', `Ice crashes peak from <em>5 to 9 AM</em>`, `1 in 3 ice crashes happens in those 4 hours. On dry road it is 1 in 8.`, hours(F),
       [`${n(F.early.ice.n)} of ${n(F.early.ice.of)} ice crashes, ${pc(F.early.ice.pct)}`, `${n(F.early.dry.n)} of ${n(F.early.dry.of)} dry-road crashes, ${pc(F.early.dry.pct)}`, `Most likely between ${span(F.early.ice)} for ice`], CRASH)
     + tile('half', `Plow routes <em>skip most steep streets</em>`, `Out of every 100 miles, ${F.plow.all[0].pct.toFixed(0)} of the flattest are on a plow route, and ${F.plow.all[3].pct.toFixed(0)} of the steepest.`, roads(F),
@@ -92,8 +101,8 @@ export function build(F, news, width, L, W) {
 }
 // The pictures move once, when they come into view
 export function watch(root, box) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15, root: box || null }); root.querySelectorAll('.t').forEach(t => { t.classList.add('wait'); io.observe(t); }); }
-export const files = () => Promise.all(['findings', 'news', 'level_test', 'rain'].map(f => fetch(`data/${f}.json`).then(r => r.json()).catch(() => null)));
-if ($('main#findings')) try { const [F, N, L, W] = await files(); $('.grid').innerHTML = build(F, N, innerWidth, L, W); watch(document); } catch (e) { console.error(e); $('.grid').innerHTML = '<p>The numbers did not load. Reload the page to try again.</p>'; }
+export const files = () => Promise.all(['findings', 'news', 'level_test', 'rain', 'ice_spots'].map(f => fetch(`data/${f}.json`).then(r => r.json()).catch(() => null)));
+if ($('main#findings')) try { const [F, N, L, W, I] = await files(); $('.grid').innerHTML = build(F, N, innerWidth, L, W, I); watch(document); } catch (e) { console.error(e); $('.grid').innerHTML = '<p>The numbers did not load. Reload the page to try again.</p>'; }
 const box = $('#tip'), off = () => { if (box) box.hidden = true; };
 const on = e => { const t = e.target.closest?.('[data-tip]'); if (!t || !box) return off(); const r = t.getBoundingClientRect(); box.textContent = t.dataset.tip; box.hidden = false; const x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top; box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, x - box.offsetWidth / 2)) + 'px'; box.style.top = Math.max(8, y - box.offsetHeight - 14) + 'px'; };
 document.addEventListener('pointermove', on); document.addEventListener('pointerdown', on); document.addEventListener('focusin', on); document.addEventListener('focusout', off); addEventListener('scroll', off, { passive: true, capture: true });

@@ -29,7 +29,11 @@ Python 3.12 with numpy, scipy, shapely, pyproj, rasterio and pillow. Node 18 or 
 11. `python tools/build_crashes.py work site/data`, then `python tools/build_findings.py work site/data`
 12. `python tools/build_rain.py work site/data`
 13. `python tools/build_metro.py gtfs site/data/metro.json`, where `gtfs` is Metro's [schedule file](https://metro.kingcounty.gov/GTFS/google_transit.zip) unzipped
-14. `python tools/test_level.py work ghcn site/data --save` runs the slip level test. `ghcn` holds NOAA's `ghcnd-stations.txt`, `ghcnd-inventory.txt` and the station files in `st/`, from [GHCN-Daily](https://www.ncei.noaa.gov/pub/data/ghcn/daily/)
+14. `python tools/fetch_bridges.py bridges`, then `python tools/build_bridges.py bridges site/data`
+15. Winter sun: save the six files `021230021`, `021230023`, `021230030`, `021230031`, `021230032` and `021230033` of the [canopy height maps](https://registry.opendata.aws/dataforgood-fb-forests/) in a folder named `canopy` (5 GB), then `python tools/build_canopy.py canopy canopy.npy` and `python tools/build_shade.py dem canopy.npy site/data shade.npz`
+16. `python tools/build_spots.py bridges/bridges.json shade.npz site/data`. Do this again after step 10: it numbers the same pieces of road
+17. `python tools/test_ice_spots.py work bridges/bridges.json shade.npz site/data --save` compares ice crashes on bridges and in the shade
+18. `python tools/test_level.py work ghcn site/data --save` runs the slip level test. `ghcn` holds NOAA's `ghcnd-stations.txt`, `ghcnd-inventory.txt` and the station files in `st/`, from [GHCN-Daily](https://www.ncei.noaa.gov/pub/data/ghcn/daily/)
 
 ## The saver
 

@@ -17,6 +17,7 @@ I built it during the December 2026 storm, when State Patrol counted 204 crashes
 | **Route check** | Quickest and gentlest way side by side, each with a Low, Medium or High slip level |
 | **Walk** | The least steep way on foot, with the climb in feet and the minutes |
 | **Buses in snow** | What each Metro route near you does on a snow day, with Metro's map for it |
+| **Bridges and winter sun** | How many bridges are on your way, and which parts get little sun in December |
 | **Rain, rivers and fog** | Live rain, how far you can see, and ten river gauges, for the rest of the year |
 | **Your car** | Chains, summer tires and the room under the car can move the level one step |
 | **Address search** | 641,739 county addresses. It handles typos, missing directions and nearby house numbers |

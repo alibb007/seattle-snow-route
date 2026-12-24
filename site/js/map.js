@@ -30,7 +30,7 @@ export function style(S) {
       dem: ground, ...(S.tilt ? { dem3: ground } : {}),
       shut: { type: 'geojson', data: D?.closures || EMPTY },
       people: { type: 'geojson', data: S.people || EMPTY }, cams: { type: 'geojson', data: S.cams || EMPTY }, towns: { type: 'geojson', data: S.towns || EMPTY },
-      far: { type: 'geojson', data: FAR }, way: { type: 'geojson', data: S.way?.main || EMPTY }, way2: { type: 'geojson', data: S.way?.other || EMPTY }, ends: { type: 'geojson', data: S.way?.ends || S.pins || EMPTY }, dot: { type: 'geojson', data: S.way?.dot || EMPTY }, ice: { type: 'geojson', data: S.ice || EMPTY }, lakes: { type: 'geojson', data: S.lakes || EMPTY }, wet: { type: 'geojson', data: { type: 'FeatureCollection', features: wetRows(D).map((x, n) => ({ type: 'Feature', properties: { n, i: pinOf(x) }, geometry: { type: 'Point', coordinates: [x.lon, x.lat] } })) } },
+      far: { type: 'geojson', data: FAR }, way: { type: 'geojson', data: S.way?.main || EMPTY }, way2: { type: 'geojson', data: S.way?.other || EMPTY }, ends: { type: 'geojson', data: S.way?.ends || S.pins || EMPTY }, dot: { type: 'geojson', data: S.way?.dot || EMPTY }, bridges: { type: 'geojson', data: S.way?.bridges || EMPTY }, ice: { type: 'geojson', data: S.ice || EMPTY }, lakes: { type: 'geojson', data: S.lakes || EMPTY }, wet: { type: 'geojson', data: { type: 'FeatureCollection', features: wetRows(D).map((x, n) => ({ type: 'Feature', properties: { n, i: pinOf(x) }, geometry: { type: 'Point', coordinates: [x.lon, x.lat] } })) } },
       ...(D?.pic ? { snow: { type: 'canvas', canvas: 'snow-cv', animate: false, coordinates: D.pic.corners } } : {}),
     },
     sky: S.theme === 'dark' ? { 'sky-color': '#1b3a55', 'horizon-color': '#4b6f8a', 'fog-color': '#33495b', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 } : { 'sky-color': '#9cc4de', 'horizon-color': '#e8f0f5', 'fog-color': '#e3eaef', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 },
@@ -64,6 +64,7 @@ export function style(S) {
       { id: 'way', type: 'line', source: 'way', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.way, 'line-width': wide(9.5, 12.5, 19, 34) } },
       // The way is one colour of its own. Only the steep parts of it carry the steepness colours, down the middle
       { id: 'way-s', type: 'line', source: 'way', filter: ['>=', ['coalesce', ['get', 's'], 0], 10], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': inside, 'line-width': wide(4, 5, 8, 15) } },
+      { id: 'bridges', type: 'symbol', source: 'bridges', minzoom: 11, layout: { 'icon-image': 'bridge', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .75, 15, 1.1], 'icon-allow-overlap': true } },
       { id: 'names', type: 'symbol', source: 'v', 'source-layer': 'blocks', minzoom: 14.6, filter: ['!', ['in', ['get', 'n'], ['literal', ['Unnamed', 'Private Rd', 'Access Rd', 'Street']]]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14.6, 13, 18, 16], 'symbol-spacing': 420 }, paint: { 'text-color': C.ink, 'text-halo-color': C.halo, 'text-halo-width': 2 } },
       { id: 'free-n', type: 'symbol', source: 'v', 'source-layer': 'free', filter: ['all', ['has', 'n'], ['!=', ['get', 'n'], '']], layout: { 'symbol-placement': 'line', 'symbol-spacing': 340, 'icon-image': ['concat', 'road-', S.theme, '-', ['get', 'n']], 'icon-rotation-alignment': 'viewport', 'icon-padding': 12 } },
       { id: 'lakes', type: 'symbol', source: 'lakes', filter: ['>=', ['+', ['zoom'], 0], ['get', 'z']], layout: { 'text-field': ['get', 'n'], 'text-font': ['Overpass'], 'text-size': 14, 'text-max-width': 6, 'symbol-sort-key': ['get', 'z'] }, paint: { 'text-color': S.theme === 'dark' ? '#cfe6f2' : '#0f4463', 'text-halo-color': S.theme === 'dark' ? '#06202e' : '#ffffff', 'text-halo-width': 1.8 } },
@@ -98,6 +99,7 @@ export async function make(S) {
     if (KINDS[id]) map.addImage(id, pin(KINDS[id].icon, KINDS[id].color), { pixelRatio: 2 });
     if (id.startsWith('road-')) { const [, t, n] = id.match(/^road-(\w+?)-(.*)$/); map.addImage(id, sign(n, t === 'dark' ? '#dfe9f0' : '#24465f', t === 'dark' ? '#0b2239' : '#ffffff'), { pixelRatio: 2 }); }
     if (id.startsWith('mycar-')) map.addImage(id, carTop('#ffffff', '#04140c'), { pixelRatio: 2 });
+    if (id === 'bridge') map.addImage(id, pin('bridge', '#0b3a5c', '#ffffff', 28), { pixelRatio: 2 });
     if (id === 'walker') map.addImage(id, pin('walk', '#04140c', '#ffffff', 36), { pixelRatio: 2 });
     { const w = id.match(/^(river|rain|fog)(#\w+)$/); if (w) map.addImage(id, pin(w[1], w[2], '#fff', 30), { pixelRatio: 2 }); }
     if (id.startsWith('cam-')) map.addImage(id, pin('cam', LOOK[id.slice(4)].cam, '#fff', 24), { pixelRatio: 2 });

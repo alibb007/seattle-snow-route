@@ -291,7 +291,7 @@ function dropWay() { walk++; if (!S.way) return; S.way = null; fold(); if (mode(
 const feat = (coords, properties = {}) => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: coords } });
 // Pieces next to each other with the same colour go in one line
 const painted = R => { const o = []; for (const s of R.steps) { const c = s.s === null ? null : STEPS.filter(x => Math.abs(s.s) >= x).at(-1) ?? 0, l = o.at(-1); if (l && l.c === c) l.p.push(...s.c.slice(1)); else o.push({ c, p: [...s.c] }); } return FC(o.map(x => feat(x.p, x.c === null ? {} : { s: x.c }))); };
-function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); carAt(W, a[0]); }
+function layWay() { const W = S.way, R = W.plan[W.pick], a = R.coords; W.main = painted(R); W.other = W.plan.one ? FC([]) : FC([feat(W.plan[W.pick === 'quick' ? 'easy' : 'quick'].coords)]); W.bridges = FC((R.bridges || []).map(b => { const m = (b.at + b.end) / 2, s = R.steps.find(x => m <= x.at + x.d) || R.steps.at(-1); return pt(s.c[Math.floor(s.c.length / 2)], {}); })); W.ends = FC([pt(a[0], { n: 'A' }), pt(a.at(-1), { n: 'B' })]); carAt(W, a[0]); }
 async function makeWay(still, told) {
   const mine = ++walk, from = ends.from, to = ends.to; document.body.classList.add('busy'); if (!told && !roads.ready()) say('Reading the road network');
   try {
@@ -319,7 +319,7 @@ function showWay(move) {
 function along(e) {
   const el = $('#along'), R = S.way.plan[S.way.pick], first = !e && R.steps[el.dataset.step], m = first ? first.at + first.d / 2 : el.value / 1000 * R.m, s = first || R.steps.find(x => m <= x.at + x.d) || R.steps.at(-1), f = Math.min(1, Math.max(0, (m - s.at) / s.d)), n = f * (s.c.length - 1), i = Math.min(s.c.length - 2, Math.floor(n)), k = n - i, a = s.c[i], b = s.c[i + 1];
   const h = $('#hair'); h.hidden = false; h.style.left = `calc(${el.value / 10}% + ${(11 - el.value / 1000 * 22).toFixed(1)}px)`;
-  const t = `${s.name || 'Unnamed street'}: ${card.slopeSay(s.s)}${s.inch != null ? `, about ${s.inch.toFixed(1)} in of snow` : ''}`; $('#spot').textContent = t; el.setAttribute('aria-valuetext', t);
+  const t = `${s.name || 'Unnamed street'}: ${card.slopeSay(s.s)}${s.inch != null ? `, about ${s.inch.toFixed(1)} in of snow` : ''}${R.bridges?.some(b => m >= b.at && m <= b.end) ? '. On a bridge' : R.shade.some(q => m >= q[0] && m <= q[1]) ? '. Little winter sun' : ''}`; $('#spot').textContent = t; el.setAttribute('aria-valuetext', t);
   carAt(S.way, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); el.oninput = along;
 }
 for (const k in box) {
@@ -363,6 +363,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.tools')) menu(false); return; }
   if (b.dataset.panel) { const open = $('#panel').dataset.kind === b.dataset.panel && !$('#panel').hidden; if (open) return closePanel(); from = b; openPanel(b.dataset.panel); $('#panel h2').focus({ preventScroll: true }); }
   if ('quit' in b.dataset) return quit(b.dataset.quit === 'route');
+  if (b.dataset.seek && $('#along')) { $('#along').value = b.dataset.seek; along(true); $('.prof').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); return; }
   if (b.dataset.car) return setCar(b.dataset.car);
   if (b.dataset.way && S.way) { S.way.pick = b.dataset.way; layWay(); draw(); const y = $('#card').scrollTop; show(card.route(S.way, S)); $('#card').scrollTop = y; $(`[data-way=${b.dataset.way}]`).focus({ preventScroll: true }); }
   if (b.dataset.by && S.way && !!S.foot !== (b.dataset.by === 'foot')) { S.foot = b.dataset.by === 'foot'; S.way.pick = 'easy'; return makeWay(); }

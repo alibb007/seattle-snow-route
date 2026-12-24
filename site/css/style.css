@@ -96,6 +96,10 @@ summary { cursor: pointer; padding: 13px 0 10px; min-height: 44px; font-weight: 
 .lv { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; } .lv i { width: 13px; height: 13px; border-radius: 4px; background: var(--lv); box-shadow: 0 0 0 1.5px var(--ink); }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; } .trio li { display: grid; justify-items: start; align-content: start; } .trio strong { font-size: 25px; line-height: 1.15; font-weight: 800; padding-top: 4px; } .trio span { font-size: 15px; line-height: 1.2; color: var(--ink2); }
 .prof { position: relative; margin-top: 12px; } .prof svg { display: block; width: calc(100% - 22px); margin: 0 11px; height: 104px; } .ridge { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+/* bridges and little winter sun, over the hills */
+.cold { position: relative; height: 24px; margin: 0 11px 2px; } .cold i { position: absolute; bottom: 0; height: 7px; min-width: 2px; background: var(--paint); border-radius: 2px; } .cold ~ #hair { top: 26px; } .cold b { position: absolute; bottom: 5px; width: 20px; height: 20px; margin-left: -10px; display: grid; place-items: center; border-radius: 50%; background: var(--key); color: var(--key-ink); }
+.prof .cold svg { width: 14px; height: 14px; margin: 0; }
+.colds { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; } .colds button { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--well); } .colds svg { grid-row: span 2; } .colds strong { font-size: 19px; line-height: 1.15; } .colds span { font-size: 15px; line-height: 1.2; color: var(--ink2); }
 #hair { position: absolute; top: 0; height: 104px; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
 #along { width: 100%; height: 44px; margin: -14px 0 -8px; display: block; appearance: none; background: none; cursor: pointer; position: relative; }
 #spot { font-size: 15px; font-weight: 700; min-height: 2.7em; }

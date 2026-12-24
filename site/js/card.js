@@ -74,8 +74,18 @@ export function profile(R, S) {
   const spot = rate(R).at || R.steps[R.worst] || R.steps[0];   // starts where the slip level comes from
   const w = 340, h = 104, z = R.profile.map(p => p[1]), lo = Math.min(...z), span = Math.max(150, Math.max(...z) - lo), x = m => m / R.m * w, y = v => h - 12 - (v - lo) / span * (h - 30);
   const bars = R.steps.map((s, i) => `<path d="M${x(s.at).toFixed(1)} ${h}V${y(R.profile[i][1]).toFixed(1)}L${x(s.at + s.d).toFixed(1)} ${y(R.profile[i + 1][1]).toFixed(1)}V${h}z" fill="${s.s === null ? 'var(--line)' : ramp(Math.abs(s.s), S.theme)}"/>`).join('');
-  return `<div class="prof"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="The height of the ground along the route. Lowest ${lo} ft, highest ${Math.max(...z)} ft"><g shape-rendering="crispEdges">${bars}</g><path d="M${R.profile.map(([m, v]) => x(m).toFixed(1) + ' ' + y(v).toFixed(1)).join('L')}" class="ridge" vector-effect="non-scaling-stroke"/></svg><i id="hair" hidden></i>
+  return `<div class="prof">${strip(R)}<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="The height of the ground along the route. Lowest ${lo} ft, highest ${Math.max(...z)} ft"><g shape-rendering="crispEdges">${bars}</g><path d="M${R.profile.map(([m, v]) => x(m).toFixed(1) + ' ' + y(v).toFixed(1)).join('L')}" class="ridge" vector-effect="non-scaling-stroke"/></svg><i id="hair" hidden></i>
     <input type="range" id="along" min="0" max="1000" data-step="${R.steps.indexOf(spot)}" value="${Math.round((spot.at + spot.d / 2) / R.m * 1000)}" aria-label="Move along the route"><p id="spot"></p></div>`;
+}
+// Bridges and roads with little winter sun: a strip over the hills, and two tiles that move the car there
+const pct = (R, m) => (m / R.m * 100).toFixed(2) + '%';
+const strip = R => !R.bridges?.length && !R.shade.length ? '' : `<div class="cold" aria-hidden="true">${R.shade.map(([a, b]) => `<i style="left:${pct(R, a)};width:${pct(R, b - a)}"></i>`).join('')}${R.bridges.reduce((o, b) => { const x = (b.at + b.end) / 2 / R.m * 100; return x - o.x < 7 ? o : { x, h: o.h + `<b style="left:${x.toFixed(2)}%">${icon('bridge', 16)}</b>` }; }, { x: -9, h: '' }).h}</div>`;
+const seek = (R, m) => `data-seek="${Math.round(m / R.m * 1000)}"`;
+function cold(R) {
+  if (!R.bridges) return ''; const n = R.bridges.length, s = R.shade.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a, [0, 0]), o = [];
+  if (n) { const b = R.bridges.find(x => x.street) || R.bridges[0]; o.push(`<button ${seek(R, (b.at + b.end) / 2)}>${icon('bridge', 24)}<strong>${n} bridge${n > 1 ? 's' : ''}</strong><span>can freeze before the road</span></button>`); }
+  if (R.shadeM > 80) o.push(`<button ${seek(R, (s[0] + s[1]) / 2)}>${icon('shade', 24)}<strong>${miles(R.shadeM / 1000)}</strong><span>with little winter sun, estimate</span></button>`);
+  return o.length ? `<div class="colds">${o.join('')}</div>` : '';
 }
 export const slopeSay = s => s === null ? 'steepness not worked out' : s === 0 ? 'flat' : `${Math.abs(s)}% ${s > 0 ? 'up' : 'down'}`;
 const tile = (n, big, small, cls = '') => `<li class="${cls}">${icon(n, 20)}<strong>${big}</strong><span>${small}</span></li>`;
@@ -121,7 +131,7 @@ function onFoot(W, S) {
     <section class="verdict onfoot l${n}">${icon('walk', 56)}<div><p>Steepest hill</p><strong>${R.steep}%</strong></div><p class="why">${w?.name && !/Unnamed/.test(w.name) ? `On ${esc(w.name)}. ` : ''}${tip ? `<b>${tip}</b>` : ''}${P.round ? ' This goes a long way around. Footpaths, such as the ones on the lake bridges, are not in our map, so there may be a shorter way.' : ''}</p></section>${notes(R, S)}
     <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
     <ul class="trio">${tile('up', Math.round(R.up).toLocaleString('en-US') + ' ft', 'of climbing')}${tile('hill', R.steepM > 15 ? miles(R.steepM / 1000) : '0 ft', 'at 10% or more')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}</ul>
-    ${profile(R, S)}
+    ${profile(R, S)}${cold(R)}
     ${shut.length ? `<ul class="facts">${row('shut', 'The county closed a road on this route', shut.map(f => esc(f.properties.name)).join('<br>'), 'on')}</ul>` : ''}
     ${buses(W, S)}
     <p class="fine">Our map has streets but no sidewalks, stairs or trails. The minutes are for a dry walk, and hills add to them.</p><p class="more"><button class="plain" data-panel="insights">Insights</button><a class="plain" href="methods.html#foot">Methods</a></p>`;
@@ -145,7 +155,7 @@ export function route(W, S) {
     <div class="ways${P.one ? ' one' : ''}">${P.one ? tab('quick', 'Quickest and gentlest we found') : tab('quick', 'Quickest') + tab('easy', 'Gentler')}</div>
     ${cams.html(R.cams ||= cams.onWay(R.coords, S.camRows))}
     <ul class="trio">${tile('hill', R.steep + '%', 'steepest')}${R.deep == null ? tile('snow', '?', 'snow not known', 'dim') : tile('snow', R.deep.toFixed(1) + ' in', 'snow, estimate')}${!S.crash ? tile('crash', '?', 'no crash records', 'dim') : tile('crash', R.crashes, 'past ice crashes')}</ul>
-    ${profile(R, S)}
+    ${profile(R, S)}${cold(R)}
     ${rideCard(S)}
     ${buses(W, S)}
     <details><summary>Everything on this way</summary><ul class="facts">${li.join('')}</ul>${R.cams.length < 2 ? camsAt(S, w.c[Math.floor(w.c.length / 2)]) : ''}

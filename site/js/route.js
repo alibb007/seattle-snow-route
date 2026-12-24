@@ -17,7 +17,13 @@ export function read(buf) {
   G.lon = i => G.nx[i] / 1e5 - 123; G.lat = i => G.ny[i] / 1e5 + 47;
   return G;
 }
-export const load = () => wait ||= unzip('data/roads.bin').then(b => R = read(b)).catch(e => { wait = null; throw e; });
+// Bridges and winter sun, one entry for each piece of road. Without the file a way still works, it only says less
+export const LITTLE = 2;   // hours of possible sun on 21 December: under this a road counts as shaded
+export function spots(G, buf) {
+  const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), E = G.a.length; if (h.pieces !== E) return;   // made for another road file
+  G.bridges = h.bridges; G.br = new Uint16Array(buf, 4 + n, E); G.sun = new Uint8Array(buf, 4 + n + 2 * E, E);
+}
+export const load = () => wait ||= Promise.all([unzip('data/roads.bin'), unzip('data/spots.bin').catch(() => null)]).then(([b, s]) => { const G = read(b); if (s) spots(G, s); return R = G; }).catch(e => { wait = null; throw e; });
 export const line = (G, e, back) => { const o = [[G.lon(G.a[e]), G.lat(G.a[e])]]; for (let k = G.from[e], x = G.nx[G.a[e]], y = G.ny[G.a[e]]; k < G.from[e + 1]; k += 2) { x += G.shape[k]; y += G.shape[k + 1]; o.push([x / 1e5 - 123, y / 1e5 + 47]); } o.push([G.lon(G.b[e]), G.lat(G.b[e])]); return back ? o.reverse() : o; };
 // The closest corner of an ordinary street
 export function nearest(G, [lon, lat], block) {
@@ -70,12 +76,15 @@ export function extra(slope, deep) {
 }
 const gap = (p, a, b) => { if (Math.abs(p[0] - a[0]) > .02 && Math.abs(p[0] - b[0]) > .02) return 1; const ax = (a[0] - p[0]) * 75.2, ay = (a[1] - p[1]) * 111.2, dx = (b[0] - a[0]) * 75.2, dy = (b[1] - a[1]) * 111.2, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0; return Math.hypot(ax + t * dx, ay + t * dy); };
 export function describe(G, path, snow, spots, foot) {
-  const o = { path, steps: [], coords: [], m: 0, sec: 0, steep: 0, steepM: 0, worst: null, deep: null, plowM: 0, streetM: 0, fileM: 0, seaM: 0, crashes: 0, spots: [], fast: [], unknownM: 0, blocks: new Set(), via: [], up: 0 }, len = new Map();
+  const o = { path, steps: [], coords: [], m: 0, sec: 0, steep: 0, steepM: 0, worst: null, deep: null, plowM: 0, streetM: 0, fileM: 0, seaM: 0, crashes: 0, spots: [], fast: [], unknownM: 0, blocks: new Set(), via: [], up: 0, bridges: G.br ? [] : null, shadeM: G.sun ? 0 : null, shade: [] }, len = new Map();
   let start = path.length ? (path[0][1] ? G.b : G.a)[path[0][0]] : 0; o.profile = [[0, G.nz[start]]];
   path.forEach(([e, back], n) => {
     const d = G.len[e] / 10, s = G.slope[e] === NO ? null : back ? -G.slope[e] : G.slope[e], to = back ? G.a[e] : G.b[e], c = line(G, e, back), inch = inches(G, snow, e), kind = G.flag[e] & 3;
     o.steps.push({ s, d, at: o.m, c, inch, name: G.names[G.name[e]], block: G.block[e], z: G.nz[to] }); o.coords.push(...(n ? c.slice(1) : c));
     if (s === null) o.unknownM += d; else { if (Math.abs(s) >= 10) o.steepM += d; if (Math.abs(s) > o.steep || o.worst === null) { o.steep = Math.abs(s); o.worst = n; } }
+    const bn = G.br?.[e], last = o.bridges?.at(-1);
+    if (bn) { if (last && o.m - last.end < 40) { last.end = o.m + d; if (kind < 2) last.street = true; } else o.bridges.push({ at: o.m, end: o.m + d, name: G.names[G.name[e]], street: kind < 2 }); }
+    if (G.sun && G.sun[e] < LITTLE * 4) { o.shadeM += d; const q = o.shade.at(-1); if (q && o.m - q[1] < 1) q[1] = o.m + d; else o.shade.push([o.m, o.m + d]); }
     if (kind > 1) o.fast.push(c);
     if (kind < 2 && G.block[e]) { o.streetM += d; if (G.flag[e] & 16) o.fileM += d; if (G.flag[e] & 32) o.seaM += d; if (G.flag[e] & 8) o.plowM += d; }
     if (inch != null) o.deep = Math.max(o.deep ?? 0, inch); if (G.block[e]) o.blocks.add(G.block[e]);

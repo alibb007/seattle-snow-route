@@ -95,6 +95,27 @@ Rain and fog come from five airport and weather stations, and river levels from 
 
 Rain does not change the slip level. For every 1,000 crashes on dry road there were 386 on wet road on streets under 5%, and 414 on streets of 15% or more: 1.1 times (0.9 to 1.2). On snow or ice the same comparison gives 4.1. In December, 54% of all crashes were on wet road, in July 5% (state reports, 2018 to 2023).
 
+## Bridges and winter sun
+
+A route shows how many bridges are on it and how much of it gets little winter sun. Neither one changes the slip level.
+
+**Bridges.** The list is the National Bridge Inventory: 1,252 records for the county. Culverts, which have earth on top, are left out. A bridge is matched to a road by the name of the road it carries, so the road below it does not count. That placed 978 of the 1,175 that were left. Lines from Seattle and the state add ramps and long bridges. In all, 2,051 pieces of road are on a bridge. Some small ones are missing.
+
+**Winter sun.** For points about 25 m apart along each road, we look toward the sun every 20 minutes of 21 December, and check whether a hill (USGS heights) or a tree (canopy height map) is in the way. Open flat ground gets 8.3 hours. A road counts as shaded under 2 hours, which is about 3 in 10 pieces of street. It is an estimate. Buildings are not in it, so downtown looks sunnier than it is. Bare trees count like evergreens, and the tree heights come from a computer model of satellite pictures.
+
+**Do they have more ice crashes?** State reports, 2018 to 2023. Dry-road crashes stand in for how much a place is driven. The rules were written down before the first run.
+
+| Compared | Crashes on snow or ice | Times | Likely range |
+|---|---|---|---|
+| Streets with under 2 hours of sun against 4 or more, equally steep | 299 and 1,129 | 2.2 | 1.8 to 2.7 |
+| The same, on the same road too | | 1.6 | 1.3 to 2.3 |
+| The same, at the same height above the sea | | 1.9 | 1.7 to 2.3 |
+| All bridges against the rest of the same road | 593 and 3,357 | 1.0 | 0.9 to 1.1 |
+| Bridges on city streets | 81 and 1,852 | 1.9 | 1.3 to 2.5 |
+| Bridges on highways | 512 and 1,505 | 0.9 | 0.8 to 1.0 |
+
+So shade stands out, and bridges do on streets only. Crews may treat highway bridges first; the records do not say. Shaded streets may differ in other ways, such as less traffic or later plowing.
+
 ## The storm record
 
 The Storm button shows the storm hour by hour: when each Weather Service warning went out, the snow, the road closures and the plow records. The advisory for Seattle went out on 20 December at 3:48 PM, 3 hours and 32 minutes after Sea-Tac airport wrote down its first snow. The one for the mountains and foothills was out a day earlier.
