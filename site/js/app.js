@@ -46,7 +46,24 @@ function legend() {
   $('#legend').innerHTML = `<div class="lg"><b>Steepness, %</b><ol>${names.map((n, i) => `<li><i style="background:${i ? C.steep[i - 1] : C.flat}"></i>${n}</li>`).join('')}</ol></div>`
     + (S.data?.pic && S.layers.snow ? `<div class="lg"><b>${S.data.carry ? 'Snow<u> that fell</u> ' + S.data.carry : 'Snow estimate'}, in<u>ches</u></b><ol>${S.data.pic.bands.map((b, i) => `<li><i style="background:${C.snow[i]}"></i>${b}${i === 5 ? '+' : ''}</li>`).join('')}</ol></div>` : '')
     + (S.layers.routes || S.layers.seen || S.layers.ice ? `<div class="lg two">${S.layers.routes ? `<span><i class="rt" style="--c:${C.route}"></i>Plow route</span>` : ''}${S.layers.seen ? `<span><i class="sn" style="--c:${C.seen}"></i>Plow seen</span>` : ''}${S.layers.ice ? `<span class="heat"><i style="background:linear-gradient(90deg,${C.heat.join()})"></i>Fewer to more ice crashes, ${S.crash ? S.crash.years.join(' to ') : ''}. Busy roads have more</span>` : ''}</div>` : '');
+  $('#mini').innerHTML = $$('#legend .lg:not(.two)').map((g, i) => `<b>${i ? 'Snow' : 'Steep'}</b><i>${[...g.querySelectorAll('li i')].map(x => `<u style="${x.getAttribute('style')}"></u>`).join('')}</i>`).join('');
 }
+// ---- phones: the search, the card and the colour key each fold away, so the map keeps most of the screen
+const folds = document.body.classList; let deckOff = false;   // deckOff: the search was folded by hand
+function folded(k, on) {
+  folds.toggle(k + '-in', on); const b = k === 'card' ? $('#card .grab') : $(`#${k}-b`), n = { deck: 'the search', card: 'the details', foot: 'the map colours and notes' }[k];
+  if (b) { b.setAttribute('aria-expanded', !on); b.setAttribute('aria-label', (on ? 'Show ' : 'Hide ') + n); }
+}
+const cardUp = () => folds.contains('has-card') && !folds.contains('card-in');
+function foldDeck(on) { if (on && folds.contains('editing')) { folds.remove('editing'); return folded('card', false); } deckOff = on; folded('deck', on); if (!on && cardUp()) folded('card', true); }
+function foldCard(on) { folded('card', on); folded('deck', on ? deckOff : true); }
+$('#deck-b').onclick = () => foldDeck(!folds.contains('deck-in')); $('.brand h1').onclick = () => { if (small.matches && folds.contains('deck-in')) foldDeck(false); };
+$('#foot-b').onclick = () => folded('foot', !folds.contains('foot-in'));
+let swipe = null;
+$('#card').addEventListener('touchstart', e => { swipe = e.touches.length === 1 && e.target.closest('.grab, #card > header') ? e.touches[0].clientY : null; }, { passive: true });
+$('#card').addEventListener('touchend', e => { if (swipe === null || !small.matches) return; const d = e.changedTouches[0].clientY - swipe; swipe = null; if (Math.abs(d) > 36) { foldCard(d > 0); e.preventDefault(); } });
+$('#card').addEventListener('click', e => { if (small.matches && (e.target.closest('.grab') || (e.target.closest('#card > header') && !e.target.closest('button')))) foldCard(!folds.contains('card-in')); });
+folded('foot', true);
 // ---- time in the storm
 const count = (k, t) => S.data.people.filter(r => r.kind === k && r.t <= t).length;
 const newest = D => { const a = D.seen.features.map(f => f.properties), b = a.filter(p => !p.about), t = Math.max(...(b.length ? b : a).map(p => p.t)); return (b.length ? time.stamp : time.hour)(t); };
@@ -152,11 +169,13 @@ async function load(id, fresh) {
   finally { if (which === id) document.body.classList.remove('busy'); }
 }
 // ---- the card
-function show(html, focus) {
+function show(html, focus, same) {   // same: new numbers in the card that is already there
   story = false;
-  const el = $('#card'); el.innerHTML = html; el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-card');
+  const el = $('#card'), low = folds.contains('card-in'); el.innerHTML = `<button class="grab">${icon('fold')}</button>` + html; el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-card');
   watchAll(el); if ($('#along')) along();
   const dv = el.querySelector('.drive'); if (dv) drive(dv);
+  // With one end still to fill, the search stays and the card waits below
+  if (same) folded('card', low); else { const wait = !S.way && !!(ends.from || ends.to); folded('card', wait); folded('deck', !wait || deckOff); }
   if (focus) el.querySelector('h2').focus({ preventScroll: true });
 }
 // The car on the map, pointing the way the road goes there
@@ -192,14 +211,14 @@ async function nextCam(img) {
 }
 const mode = () => shown?.way ? 'way' : shown?.p ? 'block' : '';
 function closeCard() { if (S.way && mode() !== 'way') return showWay(); if (!S.way) return hide(); setEnd('from', null); setEnd('to', null); hello(); }
-function hello() { if (S.way || shown) return; show(card.story(S)); story = true; }
+function hello() { if (S.way || shown) return; show(card.story(S)); story = true; foldCard(true); }
 // With a route on the map the form folds to one line, and the pins step aside so the way can be seen
 function fold() { const on = !!S.way; document.body.classList.toggle('has-way', on); document.body.classList.remove('editing');
   if (on && !before) { before = { ...S.layers }; S.layers.people = S.layers.seen = S.layers.sea = false; chrome(); } else if (!on && before) { S.layers = before; before = null; chrome(); } }
-function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); shown = null; setPick(null); }
+function hide() { story = false; $('#card').hidden = true; document.body.classList.remove('has-card'); folded('deck', deckOff); shown = null; setPick(null); }
 function setPick(id) { S.pick = id; if (map.getLayer('pick-o')) map.setFilter('pick-o', ['==', ['get', 'i'], id || -1]); }
 function pickBlock(p, where, focus) { shown = { p, at: where }; setPick(p.i); show(card.block(p, where, S), focus); }
-const again = () => { if (story) { show(card.story(S)); story = true; return; } if (shown && !$('#card').hidden) { const y = $('#card').scrollTop, open = $('#card details')?.open, cam = $('#card .cam'), v = $('#along')?.value, w = shown.way; show(w ? card.route(S.way, S) : card.block(shown.p, shown.at, S)); const fresh = $('#card .cam'); if (cam && fresh && shown.cam !== null) fresh.replaceWith(cam); if (v && $('#along')) { $('#along').value = v; along(); } if (open && $('#card details')) $('#card details').open = true; $('#card').scrollTop = y; } };
+const again = () => { if (story) { show(card.story(S), false, true); story = true; return; } if (shown && !$('#card').hidden) { const y = $('#card').scrollTop, open = $('#card details')?.open, cam = $('#card .cam'), v = $('#along')?.value, w = shown.way; show(w ? card.route(S.way, S) : card.block(shown.p, shown.at, S), false, true); const fresh = $('#card .cam'); if (cam && fresh && shown.cam !== null) fresh.replaceWith(cam); if (v && $('#along')) { $('#along').value = v; along(); } if (open && $('#card details')) $('#card details').open = true; $('#card').scrollTop = y; } };
 const pad = r => [[r.x - r.r, r.y - r.r], [r.x + r.r, r.y + r.r]];
 function hit(point, focus, r = 9) {
   const box = pad({ ...point, x: point.x, y: point.y, r }), q = l => l.some(x => map.getLayer(x)) ? map.queryRenderedFeatures(box, { layers: l.filter(x => map.getLayer(x)) }) : [];
@@ -216,7 +235,7 @@ function hit(point, focus, r = 9) {
 const lines = g => g.type === 'LineString' ? [g.coordinates] : g.coordinates;
 function near(fs, ll) { let b = null; for (const f of fs) for (const l of lines(f.geometry)) for (let i = 1; i < l.length; i++) for (let k = 0; k <= 4; k++) { const x = l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 4, y = l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / 4, d = km(ll.lng, ll.lat, x, y); if (!b || d < b[0]) b = [d, f]; } return b?.[1]; }
 function mid(f, ll) { const l = lines(f.geometry)[0], m = l[Math.floor(l.length / 2)], n = l[Math.floor((l.length - 1) / 2)]; return [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2]; }
-const room = () => small.matches && innerHeight < 501 ? { top: 40, bottom: 90, left: 40, right: innerWidth - 320 } : small.matches ? { top: document.body.classList.contains('has-way') ? 44 : 210, bottom: Math.round(innerHeight * .56) + 62, left: 40, right: 40 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
+const room = () => small.matches && innerHeight < 501 ? { top: 40, bottom: 90, left: 40, right: innerWidth - 320 } : small.matches ? { top: S.way ? 44 : 190, bottom: S.way || !(ends.from || ends.to) ? Math.round(innerHeight * .46) + 94 : 210, left: 40, right: 40 } : { top: 40, bottom: $('.foot').offsetHeight + 34, left: 450, right: 130 };
 let trip = 0;
 function go(where, zoom, id, focus) {   // id: a block number, 0 = whatever is there, null = only move
   const mine = ++trip, o = { center: where, zoom: Math.max(map.getZoom(), Math.min(zoom, 13.6)), padding: room(), duration: calm.matches ? 0 : 1100 };
@@ -345,7 +364,7 @@ document.addEventListener('click', e => {
   if (b.dataset.here && spot) { const v = spot, k = b.dataset.here; ask(); setEnd(k, v); if (!S.way && !(ends.from && ends.to)) { if (story) hide(); say(k === 'from' ? 'Now pick where you go.' : 'Now pick where you start.'); } return; }
   if ('start' in b.dataset) { if (small.matches) hide(); cur = 'from'; box.from.focus(); }
   if ('play' in b.dataset) { closePanel(); if (which !== storms[0].id) load(storms[0].id).then(() => play(true)); else { stop(); play(true); } return; }
-  if ('change' in b.dataset) { document.body.classList.add('editing'); box.from.focus(); box.from.select(); }
+  if ('change' in b.dataset) { document.body.classList.add('editing'); folded('deck', false); folded('card', true); box.from.focus(); box.from.select(); }
   if (b.dataset.layer) { S.layers[b.dataset.layer] = !S.layers[b.dataset.layer]; if (before) before[b.dataset.layer] = S.layers[b.dataset.layer]; chrome(); draw(); if (!$('#panel').hidden) { const y = $('#panel').scrollTop; openPanel($('#panel').dataset.kind); $('#panel').scrollTop = y; } $(b.closest('#panel') ? '#panel .go' : `#layers [data-layer=${b.dataset.layer}]`)?.focus({ preventScroll: true }); }
   if ('tilt' in b.dataset) { if (!map) return; S.tilt = !S.tilt; chrome(); draw(); map.easeTo({ pitch: S.tilt ? 50 : 0, bearing: map.getBearing() || (S.tilt ? -18 : 0), zoom: S.tilt ? Math.max(S.way ? 11.5 : 12.4, map.getZoom()) : map.getZoom(), duration: calm.matches ? 0 : 900 }); $('[data-tilt]').focus({ preventScroll: true }); }
   if ('close' in b.dataset) b.closest('#panel') ? closePanel() : (closeCard(), $('#card').hidden && map.getCanvas().focus({ preventScroll: true }));

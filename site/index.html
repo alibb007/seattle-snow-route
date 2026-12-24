@@ -23,6 +23,7 @@
     <img src="img/mark.svg" width="34" height="34" alt="">
     <h1>Seattle Snow Route</h1>
     <button class="ib" id="theme" aria-label="Light or dark"></button>
+    <button class="ib ph" id="deck-b" aria-expanded="true" aria-controls="find" aria-label="Hide the search"><span data-i="fold"></span></button>
   </header>
   <nav class="pages" aria-label="Pages"><button data-panel="insights"><span data-i="chart"></span>Insights</button><a href="methods.html"><span data-i="info"></span>Methods</a></nav>
   <form id="find" role="search" autocomplete="off">
@@ -32,6 +33,7 @@
     <button type="button" class="side" id="car-b" data-panel="car" aria-label="Your car, if you like"></button>
     <button type="submit" hidden></button>
   </form>
+  <p class="ph hush">Your addresses are never saved or shared.</p>
   <ul id="hits" role="listbox" aria-label="Matches" hidden></ul>
 </section>
 
@@ -55,6 +57,7 @@
 </div>
 
 <div class="foot">
+  <button class="ph" id="foot-b" aria-expanded="false" aria-label="Show the map colours and notes"><span id="mini" aria-hidden="true"></span><span data-i="fold"></span></button>
   <section id="legend" aria-label="Colours"></section>
   <section id="time" aria-label="Time in the storm"></section>
   <p id="priv"><span data-i="lock"></span><span>Your addresses are never saved or shared. They stay in your browser. <a href="methods.html#legal">Privacy</a></span></p>

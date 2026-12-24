@@ -89,7 +89,7 @@ export async function make(S) {
   maplibregl.addProtocol('ground', async ({ url }) => ({ data: (ground.has(url.slice(9)) && await bytes(`data/terrain/${url.slice(9)}.webp`)) || await level() }));
   await document.fonts.load('600 20px Overpass').catch(() => {});
   const map = new maplibregl.Map({
-    container: 'map', style: style(S), bounds: innerWidth < 900 ? [[-122.44, 47.49], [-122.02, 47.74]] : [[-122.43, 47.5], [-122.0, 47.74]], fitBoundsOptions: { padding: innerWidth < 900 ? { top: 240, bottom: 330, left: 0, right: 0 } : { top: 20, bottom: 130, left: 430, right: 100 } }, minZoom: 8.4, maxZoom: 18, maxPitch: 60,
+    container: 'map', style: style(S), bounds: innerWidth < 900 ? [[-122.44, 47.49], [-122.02, 47.74]] : [[-122.43, 47.5], [-122.0, 47.74]], fitBoundsOptions: { padding: innerWidth < 900 ? innerHeight < 501 ? { top: 10, bottom: 70, left: Math.min(350, innerWidth / 2), right: 10 } : { top: 170, bottom: 140, left: 0, right: 0 } : { top: 20, bottom: 130, left: 430, right: 100 } }, minZoom: 8.4, maxZoom: 18, maxPitch: 60,
     maxBounds: EDGE, attributionControl: false, fadeDuration: 150, locale: { 'Map.Title': 'Map. Arrow keys move, plus and minus zoom, Enter picks the street in the middle' },
   });
   map.setMissingStyleImageResolver(id => {
